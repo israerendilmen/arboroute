@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  Activity,
   ArrowDownLeft,
   ArrowUpRight,
   Check,
@@ -14,6 +15,10 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { MethodBadge, StatusBadge } from "@/components/ui/MethodBadge";
+import {
+  computeCallChainTrace,
+  generateMigrationChecklistMarkdown,
+} from "@/lib/audit";
 import { computeImpactAnalysis, getEdgeColor } from "@/lib/graph";
 import type {
   ApiEndpoint,
@@ -91,6 +96,8 @@ export function InspectorDrawer({
     const svc = doc.services.find((s) => s.id === ep.serviceId);
     const incomingEdges = doc.edges.filter((e) => e.toEndpointId === ep.id);
     const outgoingEdges = doc.edges.filter((e) => e.fromEndpointId === ep.id);
+    const trace = computeCallChainTrace(doc, ep.id);
+    const migrationMd = generateMigrationChecklistMarkdown(doc, ep.id);
 
     return (
       <aside className="flex h-full flex-col overflow-hidden">
@@ -351,6 +358,65 @@ export function InspectorDrawer({
                 })}
               </div>
             )}
+          </section>
+
+          {/* Execution & Latency Trace */}
+          <section className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h4 className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <Activity className="h-3 w-3 text-emerald-500" />
+                {t.studio.audit.traceTitle}
+              </h4>
+              <span className="font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                {trace.totalSyncLatencyMs}ms {t.studio.audit.totalSync}
+              </span>
+            </div>
+            {trace.hops.length === 0 ? (
+              <p className="text-[11px] text-slate-400">{t.studio.audit.traceEmpty}</p>
+            ) : (
+              <div className="space-y-1">
+                {trace.hops.slice(0, 6).map((hop) => (
+                  <button
+                    key={hop.edgeId}
+                    type="button"
+                    onClick={() =>
+                      onSelect({ kind: "endpoint", id: hop.toEndpoint.id })
+                    }
+                    className="flex w-full items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5 text-left text-[10.5px] transition hover:bg-sky-50 dark:bg-slate-950/60 dark:hover:bg-slate-800"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-slate-700 dark:text-slate-200">
+                      <span className="text-slate-400">{"→".repeat(Math.min(hop.hopDepth, 3))}</span>
+                      <span className="truncate">{hop.toEndpoint.path}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                      {hop.async ? "async" : `${hop.latencyMs}ms`}
+                    </span>
+                  </button>
+                ))}
+                {trace.asyncTriggeredCount > 0 && (
+                  <div className="pt-1 text-[10px] text-amber-600 dark:text-amber-400">
+                    +{trace.asyncTriggeredCount} {t.studio.audit.asyncHops}
+                  </div>
+                )}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => copyText("checklist", migrationMd)}
+              className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-sky-500/40 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-sky-400"
+            >
+              {copiedKey === "checklist" ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-500" />
+                  {t.studio.audit.copiedChecklist}
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  {t.studio.audit.copyChecklist}
+                </>
+              )}
+            </button>
           </section>
 
           {/* Request / Response Examples */}

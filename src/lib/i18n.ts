@@ -44,6 +44,21 @@ export interface Dictionary {
       graph: string;
       tree: string;
       matrix: string;
+      audit: string;
+    };
+    undo: string;
+    redo: string;
+    share: string;
+    shareCopied: string;
+    commandPalette: string;
+    newWorkspace: string;
+    renameWorkspace: string;
+    savedWorkspaces: string;
+    presetsGroup: string;
+    healthScore: string;
+    legend: {
+      title: string;
+      all: string;
     };
     filters: {
       allServices: string;
@@ -87,6 +102,45 @@ export interface Dictionary {
       deprecatedWarning: string;
       toggleHint: string;
       empty: string;
+    };
+    audit: {
+      title: string;
+      subtitle: string;
+      scoreLabel: string;
+      allFindings: string;
+      critical: string;
+      warning: string;
+      info: string;
+      healthyTitle: string;
+      healthyBody: string;
+      inspectNode: string;
+      simulatorTitle: string;
+      simulatorSubtitle: string;
+      selectEndpoint: string;
+      upstreamCount: string;
+      downstreamCount: string;
+      impactedProjects: string;
+      prodExposure: string;
+      syncLatency: string;
+      copyChecklist: string;
+      copiedChecklist: string;
+      noEndpoints: string;
+      traceTitle: string;
+      traceEmpty: string;
+      asyncHops: string;
+      totalSync: string;
+    };
+    palette: {
+      placeholder: string;
+      noResults: string;
+      actions: string;
+      endpoints: string;
+      services: string;
+      projects: string;
+      workspaces: string;
+      toggleTheme: string;
+      switchLanguage: string;
+      copyShareLink: string;
     };
     inspector: {
       close: string;
@@ -145,6 +199,8 @@ export interface Dictionary {
       latencyMs: string;
       summary: string;
       notes: string;
+      requestExample: string;
+      responseExample: string;
       fromEndpoint: string;
       toEndpoint: string;
       relation: string;
@@ -158,16 +214,23 @@ export interface Dictionary {
       title: string;
       tabImport: string;
       tabJson: string;
+      tabOpenApi: string;
       tabMermaid: string;
+      tabMarkdown: string;
       importHint: string;
       uploadFile: string;
       loadSample: string;
+      loadSampleCurl: string;
       parsePreview: string;
       applyImport: string;
       detectedOpenApi: string;
+      detectedPostman: string;
+      detectedCurl: string;
       detectedNative: string;
       invalidJson: string;
       downloadJson: string;
+      downloadOpenApi: string;
+      downloadMarkdown: string;
       copyCode: string;
       copied: string;
     };
@@ -259,6 +322,21 @@ export const dictionaries: Record<Locale, Dictionary> = {
         graph: "Tree Graph",
         tree: "Branch List",
         matrix: "Project Matrix",
+        audit: "Audit",
+      },
+      undo: "Undo",
+      redo: "Redo",
+      share: "Share",
+      shareCopied: "Copied link",
+      commandPalette: "Command palette",
+      newWorkspace: "New workspace",
+      renameWorkspace: "Rename workspace",
+      savedWorkspaces: "Saved workspaces",
+      presetsGroup: "Presets",
+      healthScore: "Health",
+      legend: {
+        title: "Relations",
+        all: "All",
       },
       filters: {
         allServices: "All services",
@@ -302,6 +380,48 @@ export const dictionaries: Record<Locale, Dictionary> = {
         deprecatedWarning: "Deprecated endpoint still consumed by active project(s)",
         toggleHint: "Click any cell to link or unlink a project from an endpoint.",
         empty: "Add endpoints and projects to populate the matrix.",
+      },
+      audit: {
+        title: "Architecture Health & Governance",
+        subtitle:
+          "Automated checks for deprecated routes still in use, circular dependencies, unauthenticated mutations, and slow sync chains.",
+        scoreLabel: "Health Score",
+        allFindings: "All",
+        critical: "Critical",
+        warning: "Warnings",
+        info: "Info",
+        healthyTitle: "All checks passed",
+        healthyBody:
+          "No governance or reliability issues were detected in this API tree.",
+        inspectNode: "Inspect",
+        simulatorTitle: "Breaking-Change & Deprecation Simulator",
+        simulatorSubtitle:
+          "Select any endpoint to preview its blast radius and generate a ready-to-paste migration checklist.",
+        selectEndpoint: "Target endpoint",
+        upstreamCount: "Upstream callers",
+        downstreamCount: "Downstream deps",
+        impactedProjects: "Affected projects",
+        prodExposure: "Prod projects",
+        syncLatency: "Sync latency chain",
+        copyChecklist: "Copy Migration Checklist (MD)",
+        copiedChecklist: "Checklist copied",
+        noEndpoints: "Add endpoints to run architecture audits.",
+        traceTitle: "Execution & latency trace",
+        traceEmpty: "No downstream call hops.",
+        asyncHops: "async triggers",
+        totalSync: "sync total",
+      },
+      palette: {
+        placeholder: "Type a command, endpoint path, service, or project…",
+        noResults: "No matching commands or nodes.",
+        actions: "Quick Actions",
+        endpoints: "Endpoints",
+        services: "Services",
+        projects: "Connected Projects",
+        workspaces: "Workspaces & Presets",
+        toggleTheme: "Toggle Light / Dark theme",
+        switchLanguage: "Switch language (EN / TR)",
+        copyShareLink: "Copy shareable URL",
       },
       inspector: {
         close: "Close",
@@ -361,6 +481,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         latencyMs: "Avg latency (ms)",
         summary: "Purpose / Summary",
         notes: "Implementation notes",
+        requestExample: "Request JSON example (optional)",
+        responseExample: "Response JSON example (optional)",
         fromEndpoint: "Source endpoint",
         toEndpoint: "Target endpoint",
         relation: "Relationship",
@@ -372,19 +494,26 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       io: {
         title: "Import & Export",
-        tabImport: "Import OpenAPI / JSON",
-        tabJson: "Export JSON",
-        tabMermaid: "Export Mermaid",
+        tabImport: "Import",
+        tabJson: "ApiTree JSON",
+        tabOpenApi: "OpenAPI 3.1",
+        tabMermaid: "Mermaid",
+        tabMarkdown: "Markdown",
         importHint:
-          "Paste an OpenAPI 3.0/3.1, Swagger 2.0, or ApiTree JSON document — or upload a .json file.",
-        uploadFile: "Upload .json file",
-        loadSample: "Load sample OpenAPI spec",
+          "Paste OpenAPI 3.0/3.1 JSON, Swagger 2.0 JSON, Postman Collection v2.1 JSON, cURL command(s), or ApiTree JSON — or upload a .json file.",
+        uploadFile: "Upload file",
+        loadSample: "Sample OpenAPI",
+        loadSampleCurl: "Sample cURL",
         parsePreview: "Preview import",
         applyImport: "Load into Studio",
         detectedOpenApi: "Detected OpenAPI/Swagger spec",
+        detectedPostman: "Detected Postman Collection",
+        detectedCurl: "Detected cURL command(s)",
         detectedNative: "Detected ApiTree document",
-        invalidJson: "Invalid JSON syntax.",
+        invalidJson: "Invalid JSON or unrecognized cURL input.",
         downloadJson: "Download JSON",
+        downloadOpenApi: "Download OpenAPI 3.1",
+        downloadMarkdown: "Download Markdown",
         copyCode: "Copy",
         copied: "Copied",
       },
@@ -499,6 +628,21 @@ export const dictionaries: Record<Locale, Dictionary> = {
         graph: "Ağaç Grafiği",
         tree: "Dal Listesi",
         matrix: "Proje Matrisi",
+        audit: "Denetim",
+      },
+      undo: "Geri al",
+      redo: "İleri al",
+      share: "Paylaş",
+      shareCopied: "Bağlantı kopyalandı",
+      commandPalette: "Komut paleti",
+      newWorkspace: "Yeni çalışma alanı",
+      renameWorkspace: "Alanı yeniden adlandır",
+      savedWorkspaces: "Kayıtlı alanlar",
+      presetsGroup: "Hazır örnekler",
+      healthScore: "Sağlık",
+      legend: {
+        title: "İlişkiler",
+        all: "Tümü",
       },
       filters: {
         allServices: "Tüm servisler",
@@ -542,6 +686,48 @@ export const dictionaries: Record<Locale, Dictionary> = {
         deprecatedWarning: "Kullanımdan kalkmış bu uç hâlâ aktif proje(ler) tarafından kullanılıyor",
         toggleHint: "Bir projeyi uca bağlamak veya kaldırmak için hücreye tıkla.",
         empty: "Matrisi görmek için uç ve proje ekle.",
+      },
+      audit: {
+        title: "Mimari Sağlık ve Yönetişim Denetimi",
+        subtitle:
+          "Aktif kullanılan deprecated uçlar, döngüsel bağımlılıklar, kimlik doğrulamasız yazma uçları ve yavaş senkron zincirler için otomatik denetim.",
+        scoreLabel: "Sağlık Skoru",
+        allFindings: "Tümü",
+        critical: "Kritik",
+        warning: "Uyarı",
+        info: "Bilgi",
+        healthyTitle: "Tüm kontroller geçti",
+        healthyBody:
+          "Bu API ağacında yönetişim veya güvenilirlik sorunu tespit edilmedi.",
+        inspectNode: "İncele",
+        simulatorTitle: "Kırıcı Değişiklik ve Geçiş Simülatörü",
+        simulatorSubtitle:
+          "Etki alanını görmek ve kopyalanabilir geçiş kontrol listesi üretmek için bir uç seç.",
+        selectEndpoint: "Hedef uç",
+        upstreamCount: "Üst çağıran",
+        downstreamCount: "Alt bağımlılık",
+        impactedProjects: "Etkilenen proje",
+        prodExposure: "Prod proje",
+        syncLatency: "Senkron gecikme zinciri",
+        copyChecklist: "Geçiş Listesini Kopyala (MD)",
+        copiedChecklist: "Liste kopyalandı",
+        noEndpoints: "Mimari denetim için uç ekle.",
+        traceTitle: "Çalışma ve gecikme izi",
+        traceEmpty: "Alt çağrı adımı yok.",
+        asyncHops: "asenkron tetik",
+        totalSync: "senkron toplam",
+      },
+      palette: {
+        placeholder: "Komut, uç yolu, servis veya proje ara…",
+        noResults: "Eşleşen komut veya düğüm bulunamadı.",
+        actions: "Hızlı Eylemler",
+        endpoints: "Uçlar",
+        services: "Servisler",
+        projects: "Bağlı Projeler",
+        workspaces: "Alanlar ve Örnekler",
+        toggleTheme: "Açık / Koyu temayı değiştir",
+        switchLanguage: "Dili değiştir (EN / TR)",
+        copyShareLink: "Paylaşılabilir bağlantıyı kopyala",
       },
       inspector: {
         close: "Kapat",
@@ -601,6 +787,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         latencyMs: "Ort. gecikme (ms)",
         summary: "Amaç / Özet",
         notes: "Uygulama notları",
+        requestExample: "İstek JSON örneği (opsiyonel)",
+        responseExample: "Yanıt JSON örneği (opsiyonel)",
         fromEndpoint: "Kaynak uç",
         toEndpoint: "Hedef uç",
         relation: "İlişki türü",
@@ -612,19 +800,26 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       io: {
         title: "İçe ve Dışa Aktar",
-        tabImport: "OpenAPI / JSON İçe Aktar",
-        tabJson: "JSON Dışa Aktar",
-        tabMermaid: "Mermaid Dışa Aktar",
+        tabImport: "İçe Aktar",
+        tabJson: "ApiTree JSON",
+        tabOpenApi: "OpenAPI 3.1",
+        tabMermaid: "Mermaid",
+        tabMarkdown: "Markdown",
         importHint:
-          "OpenAPI 3.0/3.1, Swagger 2.0 veya ApiTree JSON belgesi yapıştır ya da .json dosyası yükle.",
-        uploadFile: ".json dosyası yükle",
-        loadSample: "Örnek OpenAPI yükle",
+          "OpenAPI 3.0/3.1 JSON, Swagger 2.0 JSON, Postman Collection v2.1 JSON, cURL komutu veya ApiTree JSON yapıştır — ya da dosya yükle.",
+        uploadFile: "Dosya yükle",
+        loadSample: "Örnek OpenAPI",
+        loadSampleCurl: "Örnek cURL",
         parsePreview: "Önizle",
         applyImport: "Stüdyoya Yükle",
         detectedOpenApi: "OpenAPI/Swagger şeması algılandı",
+        detectedPostman: "Postman Collection algılandı",
+        detectedCurl: "cURL komutu algılandı",
         detectedNative: "ApiTree belgesi algılandı",
-        invalidJson: "Geçersiz JSON sözdizimi.",
+        invalidJson: "Geçersiz JSON veya tanınmayan cURL girdisi.",
         downloadJson: "JSON İndir",
+        downloadOpenApi: "OpenAPI 3.1 İndir",
+        downloadMarkdown: "Markdown İndir",
         copyCode: "Kopyala",
         copied: "Kopyalandı",
       },

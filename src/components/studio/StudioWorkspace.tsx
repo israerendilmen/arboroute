@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  ShieldAlert,
   Sun,
   X,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { Logo } from "@/components/ui/Logo";
 import { ApiTreeCanvas } from "@/components/graph/ApiTreeCanvas";
 import { PRESET_DOCUMENTS } from "@/data/presets";
+import { runArchitectureAudit } from "@/lib/audit";
 import { validateApiTreeDocument } from "@/lib/graph";
 import type {
   ApiEdge,
@@ -33,6 +35,7 @@ import type {
 } from "@/types/apitree";
 import { BranchListView } from "./BranchListView";
 import { ProjectMatrixView } from "./ProjectMatrixView";
+import { HealthAuditView } from "./HealthAuditView";
 import { InspectorDrawer } from "./InspectorDrawer";
 import { EntityModal, type ModalRequest } from "./EntityModal";
 import { ImportExportModal } from "./ImportExportModal";
@@ -176,6 +179,15 @@ export function StudioWorkspace() {
     () => doc.endpoints.filter((e) => e.status === "deprecated").length,
     [doc.endpoints]
   );
+
+  const auditReport = useMemo(() => runArchitectureAudit(doc), [doc]);
+
+  const healthPillClass =
+    auditReport.score >= 90
+      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+      : auditReport.score >= 70
+        ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+        : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
 
   const touch = (next: ApiTreeDocument): ApiTreeDocument => ({
     ...next,
@@ -389,6 +401,7 @@ export function StudioWorkspace() {
               ["graph", t.studio.views.graph, GitBranch],
               ["tree", t.studio.views.tree, ListTree],
               ["matrix", t.studio.views.matrix, Grid3X3],
+              ["audit", t.studio.views.audit, ShieldAlert],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
@@ -409,6 +422,17 @@ export function StudioWorkspace() {
 
         {/* Right actions */}
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setViewMode("audit")}
+            title={t.studio.audit.scoreLabel}
+            className={`hidden h-8 items-center gap-1.5 rounded-lg border px-2 font-mono text-xs font-bold transition hover:opacity-85 sm:inline-flex ${healthPillClass}`}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            <span>{auditReport.score}</span>
+            <span className="opacity-70">{auditReport.grade}</span>
+          </button>
+
           {/* Add dropdown */}
           <div className="relative" ref={addMenuRef}>
             <button
@@ -632,6 +656,14 @@ export function StudioWorkspace() {
               selection={selection}
               onSelect={setSelection}
               onToggleLink={handleToggleProjectEndpoint}
+            />
+          )}
+          {viewMode === "audit" && (
+            <HealthAuditView
+              document={doc}
+              onInspect={(target) => {
+                setSelection(target);
+              }}
             />
           )}
         </main>

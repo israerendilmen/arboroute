@@ -34,7 +34,58 @@ export type ProjectType =
 
 export type Locale = "en" | "tr";
 export type ThemeMode = "dark" | "light";
-export type ViewMode = "graph" | "tree" | "matrix";
+export type ViewMode = "graph" | "tree" | "matrix" | "audit";
+
+export type AuditSeverity = "critical" | "warning" | "info";
+
+export type AuditCategory =
+  | "deprecated-in-use"
+  | "unauthenticated-mutation"
+  | "circular-dependency"
+  | "high-latency-chain"
+  | "orphan-endpoint"
+  | "missing-rate-limit";
+
+export interface AuditFinding {
+  id: string;
+  severity: AuditSeverity;
+  category: AuditCategory;
+  title: string;
+  description: string;
+  endpointIds: string[];
+  projectIds: string[];
+  primaryTarget: SelectionTarget;
+}
+
+export interface ArchitectureAuditReport {
+  score: number;
+  grade: "A" | "B" | "C" | "D" | "F";
+  counts: {
+    critical: number;
+    warning: number;
+    info: number;
+  };
+  findings: AuditFinding[];
+}
+
+export interface CallChainHop {
+  edgeId: string;
+  fromEndpoint: ApiEndpoint;
+  toEndpoint: ApiEndpoint;
+  relation: EdgeRelationType;
+  label?: string;
+  async: boolean;
+  hopDepth: number;
+  latencyMs: number;
+}
+
+export interface CallChainTrace {
+  rootEndpointId: string;
+  rootLatencyMs: number;
+  hops: CallChainHop[];
+  totalSyncLatencyMs: number;
+  asyncTriggeredCount: number;
+}
 
 export interface ApiService {
   id: string;
