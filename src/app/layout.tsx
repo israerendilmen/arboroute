@@ -59,21 +59,6 @@ export const metadata: Metadata = {
   },
 };
 
-const themeInitScript = `
-(function() {
-  try {
-    var saved = localStorage.getItem('apitree.theme');
-    if (saved === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.add('dark');
-    }
-  } catch (e) {
-    document.documentElement.classList.add('dark');
-  }
-})();
-`;
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -82,12 +67,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} dark`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
       <body className="min-h-screen font-sans selection:bg-sky-500/25 selection:text-sky-900 dark:selection:text-sky-100">
         <AppProviders>{children}</AppProviders>
         <Analytics />

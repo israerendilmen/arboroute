@@ -1,11 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useServerInsertedHTML } from "next/navigation";
 import type { Locale, ThemeMode } from "@/types/apitree";
 import { dictionaries, type Dictionary } from "@/lib/i18n";
 
 const THEME_KEY = "apitree.theme";
 const LOCALE_KEY = "apitree.locale";
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('${THEME_KEY}');if(s==='light'){document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');}}catch(e){document.documentElement.classList.add('dark');}})();`;
 
 interface AppContextValue {
   theme: ThemeMode;
@@ -21,6 +23,18 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>("dark");
   const [locale, setLocaleState] = useState<Locale>("en");
+  const insertedRef = useRef(false);
+
+  useServerInsertedHTML(() => {
+    if (insertedRef.current) return null;
+    insertedRef.current = true;
+    return (
+      <script
+        id="apitree-theme-init"
+        dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+      />
+    );
+  });
 
   useEffect(() => {
     try {
@@ -71,7 +85,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         toggleTheme,
         locale,
         setLocale,
-        t: dictionaries[locale],
+        t: dictionaries[locale] ?? dictionaries.en,
       }}
     >
       {children}
