@@ -32,7 +32,7 @@ import { PRESET_DOCUMENTS } from "@/data/presets";
 import { runArchitectureAudit } from "@/lib/audit";
 import { exportApiTreeToSvg } from "@/lib/exporters";
 import { slugify, validateApiTreeDocument } from "@/lib/graph";
-import { createUniqueId } from "@/lib/security";
+import { createUniqueId, isSafeKey } from "@/lib/security";
 import { decodeTreeFromHash, encodeTreeToHash } from "@/lib/share";
 import type {
   ApiEdge,
@@ -207,6 +207,8 @@ export function StudioWorkspace() {
           const parsedMap = JSON.parse(rawV2) as Record<string, unknown>;
           if (parsedMap && typeof parsedMap === "object") {
             for (const [k, v] of Object.entries(parsedMap)) {
+              if (!isSafeKey(k)) continue;
+              if (Object.keys(loadedMap).length >= 25) break;
               const res = validateApiTreeDocument(v);
               if (res.ok) loadedMap[k] = res.document;
             }
@@ -427,14 +429,14 @@ export function StudioWorkspace() {
     setPast([]);
     setFuture([]);
     setDoc(copy);
-    showToast(`Duplicated "${doc.name}"`);
+    showToast(t.studio.toast.duplicated);
   };
 
   const handleDeleteCustomWorkspace = () => {
     if (!isCustomWorkspace) return;
     setConfirmState({
-      title: "Delete workspace?",
-      message: `Remove "${doc.name}" from saved workspaces? This cannot be undone.`,
+      title: t.studio.confirm.deleteWorkspaceTitle,
+      message: t.studio.confirm.deleteWorkspaceMessage,
       onConfirm: () => {
         setSavedWorkspaces((prev) => {
           const next = { ...prev };
@@ -455,7 +457,7 @@ export function StudioWorkspace() {
             ? { kind: "endpoint", id: fallback.endpoints[0].id }
             : null
         );
-        showToast("Workspace deleted");
+        showToast(t.studio.toast.workspaceDeleted);
       },
     });
   };
@@ -469,7 +471,7 @@ export function StudioWorkspace() {
     a.download = `apitree-${slugify(doc.name)}.svg`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("SVG diagram downloaded");
+    showToast(t.studio.toast.svgDownloaded);
   };
 
   // CRUD handlers (all push onto undo/redo history via commitDoc)
@@ -481,12 +483,12 @@ export function StudioWorkspace() {
         : [...prev.services, svc],
     }));
     setSelection({ kind: "service", id: svc.id });
-    showToast(isEdit ? "Service updated" : "Service created");
+    showToast(isEdit ? t.studio.toast.serviceUpdated : t.studio.toast.serviceCreated);
   };
 
   const handleDeleteService = (id: string) => {
     setConfirmState({
-      title: "Delete service?",
+      title: t.studio.confirm.deleteServiceTitle,
       message: t.studio.inspector.confirmDelete,
       onConfirm: () => {
         commitDoc((prev) => {
@@ -509,7 +511,7 @@ export function StudioWorkspace() {
           };
         });
         setSelection(null);
-        showToast("Service deleted", true);
+        showToast(t.studio.toast.serviceDeleted, true);
       },
     });
   };
@@ -522,12 +524,12 @@ export function StudioWorkspace() {
         : [...prev.endpoints, ep],
     }));
     setSelection({ kind: "endpoint", id: ep.id });
-    showToast(isEdit ? "Endpoint updated" : "Endpoint created");
+    showToast(isEdit ? t.studio.toast.endpointUpdated : t.studio.toast.endpointCreated);
   };
 
   const handleDeleteEndpoint = (id: string) => {
     setConfirmState({
-      title: "Delete endpoint?",
+      title: t.studio.confirm.deleteEndpointTitle,
       message: t.studio.inspector.confirmDelete,
       onConfirm: () => {
         commitDoc((prev) => ({
@@ -544,7 +546,7 @@ export function StudioWorkspace() {
           })),
         }));
         setSelection(null);
-        showToast("Endpoint deleted", true);
+        showToast(t.studio.toast.endpointDeleted, true);
       },
     });
   };
@@ -552,7 +554,7 @@ export function StudioWorkspace() {
   const handleSaveEdge = (edge: ApiEdge) => {
     commitDoc((prev) => ({ ...prev, edges: [...prev.edges, edge] }));
     setSelection({ kind: "endpoint", id: edge.fromEndpointId });
-    showToast("Connection added");
+    showToast(t.studio.toast.edgeAdded);
   };
 
   const handleDeleteEdge = (edgeId: string) => {
@@ -560,7 +562,7 @@ export function StudioWorkspace() {
       ...prev,
       edges: prev.edges.filter((ed) => ed.id !== edgeId),
     }));
-    showToast("Connection removed", true);
+    showToast(t.studio.toast.edgeRemoved, true);
   };
 
   const handleSaveProject = (prj: ConnectedProject, isEdit: boolean) => {
@@ -571,12 +573,12 @@ export function StudioWorkspace() {
         : [...prev.projects, prj],
     }));
     setSelection({ kind: "project", id: prj.id });
-    showToast(isEdit ? "Project updated" : "Project created");
+    showToast(isEdit ? t.studio.toast.projectUpdated : t.studio.toast.projectCreated);
   };
 
   const handleDeleteProject = (id: string) => {
     setConfirmState({
-      title: "Delete project?",
+      title: t.studio.confirm.deleteProjectTitle,
       message: t.studio.inspector.confirmDelete,
       onConfirm: () => {
         commitDoc((prev) => ({
@@ -584,7 +586,7 @@ export function StudioWorkspace() {
           projects: prev.projects.filter((p) => p.id !== id),
         }));
         setSelection(null);
-        showToast("Project deleted", true);
+        showToast(t.studio.toast.projectDeleted, true);
       },
     });
   };
@@ -681,7 +683,7 @@ export function StudioWorkspace() {
           <button
             type="button"
             onClick={handleDuplicateWorkspace}
-            title="Duplicate workspace"
+            title={t.studio.toast.duplicateWorkspace}
             className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:inline-flex dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
             <CopyPlus className="h-3.5 w-3.5" />
@@ -690,7 +692,7 @@ export function StudioWorkspace() {
             <button
               type="button"
               onClick={handleDeleteCustomWorkspace}
-              title="Delete custom workspace"
+              title={t.studio.toast.deleteWorkspace}
               className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/10 hover:text-rose-500 sm:inline-flex"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -1127,7 +1129,14 @@ export function StudioWorkspace() {
 
       {/* Non-blocking Confirm Dialog */}
       {confirmState && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setConfirmState(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
           <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-[#0f172a]">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               {confirmState.title}

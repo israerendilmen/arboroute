@@ -9,6 +9,7 @@ import {
   type HttpMethod,
 } from "../types/apitree.ts";
 import {
+  DOCUMENT_LIMITS,
   createUniqueId,
   sanitizeBaseUrl,
   sanitizeText,
@@ -174,6 +175,9 @@ function extractDescription(
  * Fast-paths JSON and falls back to YAML.parse (with safe schema defaults).
  */
 export function parseStructuredSpecText(text: string): unknown {
+  if (text.length > DOCUMENT_LIMITS.maxJsonLength) {
+    throw new Error("Input exceeds the 2 MB maximum allowed size.");
+  }
   const trimmed = text.trim();
   if (!trimmed) {
     throw new Error("Input is empty.");
@@ -327,6 +331,9 @@ function tokenizeShell(cmd: string): string[] {
 }
 
 export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
+  if (rawText.length > DOCUMENT_LIMITS.maxJsonLength) {
+    throw new Error("Input exceeds the 2 MB maximum allowed size.");
+  }
   if (!isCurlInput(rawText)) {
     throw new Error("No cURL command detected in input.");
   }
@@ -529,10 +536,49 @@ function parseGraphQlBlockFields(blockBody: string): ParsedGqlField[] {
   return fields;
 }
 
+function extractGraphQlTypeBlocks(
+  sdl: string,
+  typeName: "Query" | "Mutation" | "Subscription"
+): string[] {
+  const blocks: string[] = [];
+  const headerRe = new RegExp(`\\btype\\s+${typeName}\\b[^{]*\\{`, "g");
+  let match: RegExpExecArray | null;
+  while ((match = headerRe.exec(sdl)) !== null) {
+    const startIdx = match.index + match[0].length;
+    let depth = 1;
+    let i = startIdx;
+    let inString = false;
+    while (i < sdl.length && depth > 0) {
+      const ch = sdl[i];
+      if (ch === '"' && sdl[i + 1] === '"' && sdl[i + 2] === '"') {
+        inString = !inString;
+        i += 3;
+        continue;
+      }
+      if (!inString) {
+        if (ch === "#") {
+          while (i < sdl.length && sdl[i] !== "\n") i += 1;
+          continue;
+        }
+        if (ch === "{") depth += 1;
+        else if (ch === "}") depth -= 1;
+      }
+      i += 1;
+    }
+    if (depth === 0) {
+      blocks.push(sdl.slice(startIdx, i - 1));
+    }
+  }
+  return blocks;
+}
+
 export function parseGraphQlSdlToApiTree(
   sdl: string,
   fallbackName = "GraphQL API"
 ): ApiTreeDocument {
+  if (sdl.length > DOCUMENT_LIMITS.maxJsonLength) {
+    throw new Error("Input exceeds the 2 MB maximum allowed size.");
+  }
   if (!isGraphQlSdl(sdl)) {
     throw new Error(
       "Input does not contain GraphQL Query, Mutation, or Subscription type definitions."
@@ -578,11 +624,10 @@ export function parseGraphQlSdlToApiTree(
   const usedIds = new Set<string>();
 
   for (const spec of rootSpecs) {
-    const regex = new RegExp(`\\btype\\s+${spec.kind}\\s*\\{([\\s\\S]*?)\\}`, "g");
+    const blocks = extractGraphQlTypeBlocks(sdl, spec.kind);
     const fields: ParsedGqlField[] = [];
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(sdl)) !== null) {
-      fields.push(...parseGraphQlBlockFields(match[1]));
+    for (const body of blocks) {
+      fields.push(...parseGraphQlBlockFields(body));
     }
     if (fields.length === 0) continue;
 

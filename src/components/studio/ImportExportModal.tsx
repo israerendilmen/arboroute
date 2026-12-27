@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Braces,
   Check,
@@ -66,6 +66,14 @@ export function ImportExportModal({
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const jsonExport = useMemo(() => JSON.stringify(doc, null, 2), [doc]);
   const openApiExport = useMemo(() => exportApiTreeToOpenApi(doc), [doc]);
@@ -145,7 +153,7 @@ export function ImportExportModal({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2_000_000) {
-      setError("File exceeds 2 MB limit.");
+      setError(t.studio.io.fileTooLarge);
       return;
     }
     const text = await file.text();
@@ -184,7 +192,7 @@ export function ImportExportModal({
       case "postman":
         return t.studio.io.detectedPostman;
       case "graphql":
-        return "Detected GraphQL SDL";
+        return t.studio.io.detectedGraphql;
       case "curl":
         return t.studio.io.detectedCurl;
       case "native":
@@ -195,7 +203,14 @@ export function ImportExportModal({
   const slug = slugify(doc.name);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <div
+      role="dialog"
+      aria-modal="true"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+    >
       <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0f172a]">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -217,7 +232,7 @@ export function ImportExportModal({
               ["import", t.studio.io.tabImport],
               ["json", t.studio.io.tabJson],
               ["openapi", t.studio.io.tabOpenApi],
-              ["svg", "SVG Vector"],
+              ["svg", t.studio.io.tabSvg],
               ["mermaid", t.studio.io.tabMermaid],
               ["markdown", t.studio.io.tabMarkdown],
             ] as const
@@ -241,7 +256,7 @@ export function ImportExportModal({
           {tab === "import" && (
             <div className="space-y-4">
               <p className="text-slate-600 dark:text-slate-300">
-                Paste OpenAPI 3.0/3.1 (JSON or YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL command(s), or ApiTree JSON — or upload a file.
+                {t.studio.io.importHint}
               </p>
 
               <div className="flex flex-wrap gap-2">
@@ -281,7 +296,7 @@ export function ImportExportModal({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-pink-500/30 bg-pink-500/10 px-3 py-2 font-semibold text-pink-700 hover:bg-pink-500/15 dark:text-pink-300"
                 >
                   <Braces className="h-3.5 w-3.5" />
-                  Sample GraphQL
+                  {t.studio.io.loadSampleGraphql}
                 </button>
                 <button
                   type="button"
@@ -428,7 +443,7 @@ export function ImportExportModal({
                           : "text-slate-500 dark:text-slate-400"
                       }`}
                     >
-                      {m}
+                      {m === "dark" ? t.studio.io.dark : t.studio.io.light}
                     </button>
                   ))}
                 </div>
@@ -457,7 +472,7 @@ export function ImportExportModal({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Download SVG
+                    {t.studio.io.downloadSvg}
                   </button>
                 </div>
               </div>

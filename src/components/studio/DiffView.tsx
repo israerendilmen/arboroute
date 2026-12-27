@@ -113,7 +113,7 @@ export function DiffView({
     setParseError(null);
     const trimmed = rawPaste.trim();
     if (!trimmed) {
-      setParseError("Paste a baseline OpenAPI JSON/YAML, Postman, GraphQL, cURL, or ApiTree JSON spec.");
+      setParseError(t.studio.diff.parseEmpty);
       return;
     }
     try {
@@ -141,7 +141,7 @@ export function DiffView({
       }
       setCustomBaseline(res.document);
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : "Could not parse baseline spec.");
+      setParseError(err instanceof Error ? err.message : t.studio.diff.parseError);
     }
   };
 
@@ -165,11 +165,11 @@ export function DiffView({
               <div className="flex items-center gap-2 text-slate-900 dark:text-white">
                 <GitCompareArrows className="h-5 w-5 text-sky-500" />
                 <h2 className="text-lg font-bold tracking-tight">
-                  API Topology Diff &amp; Breaking-Change Comparator
+                  {t.studio.diff.title}
                 </h2>
               </div>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Compare a baseline snapshot against your active workspace ({currentDoc.name}) to catch breaking removals, auth tightening, and deprecations before release.
+                {t.studio.diff.subtitle} ({currentDoc.name})
               </p>
             </div>
             <button
@@ -180,12 +180,12 @@ export function DiffView({
               {copiedMd ? (
                 <>
                   <Check className="h-3.5 w-3.5" />
-                  Copied PR Report
+                  {t.studio.diff.copiedReport}
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" />
-                  Copy PR Diff Report (MD)
+                  {t.studio.diff.copyReport}
                 </>
               )}
             </button>
@@ -193,7 +193,7 @@ export function DiffView({
 
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 text-xs dark:border-slate-800">
             <span className="font-semibold text-slate-500 dark:text-slate-400">
-              Baseline:
+              {t.studio.diff.baseline}:
             </span>
             <select
               disabled={pasteMode}
@@ -216,10 +216,10 @@ export function DiffView({
                   : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               }`}
             >
-              {pasteMode ? "Using pasted spec" : "Paste baseline spec"}
+              {pasteMode ? t.studio.diff.usingPasted : t.studio.diff.pasteBaseline}
             </button>
             <span className="ml-auto font-mono text-[11px] text-slate-400">
-              Links: +{report.addedEdgesCount} / -{report.removedEdgesCount} · Projects: +{report.addedProjectsCount} / -{report.removedProjectsCount}
+              {t.studio.diff.linksLabel}: +{report.addedEdgesCount} / -{report.removedEdgesCount} · {t.studio.diff.projectsLabel}: +{report.addedProjectsCount} / -{report.removedProjectsCount}
             </span>
           </div>
 
@@ -229,7 +229,7 @@ export function DiffView({
                 rows={4}
                 value={rawPaste}
                 onChange={(e) => setRawPaste(e.target.value)}
-                placeholder="Paste baseline OpenAPI JSON/YAML, Postman JSON, GraphQL SDL, cURL, or ApiTree JSON..."
+                placeholder={t.studio.diff.pastePlaceholder}
                 className="w-full rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none dark:border-slate-700"
               />
               {parseError && (
@@ -243,7 +243,7 @@ export function DiffView({
                   onClick={handleParsePaste}
                   className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-sky-500 dark:text-slate-950"
                 >
-                  Compare pasted baseline
+                  {t.studio.diff.compareButton}
                 </button>
               </div>
             </div>
@@ -253,11 +253,11 @@ export function DiffView({
         {/* Summary KPI Cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[
-            { label: "Breaking", value: report.breakingCount, cls: "border-rose-500/25 bg-rose-500/8 text-rose-700 dark:text-rose-300" },
-            { label: "Warnings", value: report.warningCount, cls: "border-amber-500/25 bg-amber-500/8 text-amber-700 dark:text-amber-300" },
-            { label: "Added", value: report.addedCount, cls: "border-emerald-500/25 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300" },
-            { label: "Modified", value: report.modifiedCount, cls: "border-sky-500/25 bg-sky-500/8 text-sky-700 dark:text-sky-300" },
-            { label: "Removed", value: report.removedCount, cls: "border-slate-300 bg-white text-slate-700 dark:border-slate-800 dark:bg-[#0f172a] dark:text-slate-200" },
+            { label: t.studio.diff.breaking, value: report.breakingCount, cls: "border-rose-500/25 bg-rose-500/8 text-rose-700 dark:text-rose-300" },
+            { label: t.studio.diff.warnings, value: report.warningCount, cls: "border-amber-500/25 bg-amber-500/8 text-amber-700 dark:text-amber-300" },
+            { label: t.studio.diff.added, value: report.addedCount, cls: "border-emerald-500/25 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300" },
+            { label: t.studio.diff.modified, value: report.modifiedCount, cls: "border-sky-500/25 bg-sky-500/8 text-sky-700 dark:text-sky-300" },
+            { label: t.studio.diff.removed, value: report.removedCount, cls: "border-slate-300 bg-white text-slate-700 dark:border-slate-800 dark:bg-[#0f172a] dark:text-slate-200" },
           ].map((k) => (
             <div key={k.label} className={`rounded-2xl border p-3.5 text-center ${k.cls}`}>
               <div className="font-mono text-2xl font-extrabold">{k.value}</div>
@@ -270,10 +270,10 @@ export function DiffView({
         <div className="flex flex-wrap gap-1.5">
           {(
             [
-              ["all", "All changes", report.totalChanges],
-              ["breaking", "Breaking", report.breakingCount],
-              ["warning", "Warnings", report.warningCount],
-              ["safe", "Added / Safe", report.safeCount],
+              ["all", t.studio.diff.allChanges, report.totalChanges],
+              ["breaking", t.studio.diff.breaking, report.breakingCount],
+              ["warning", t.studio.diff.warnings, report.warningCount],
+              ["safe", t.studio.diff.safeChanges, report.safeCount],
             ] as const
           ).map(([id, label, count]) => (
             <button
@@ -297,10 +297,10 @@ export function DiffView({
           <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/8 p-10 text-center">
             <CheckCircle2 className="h-8 w-8 text-emerald-500" />
             <h3 className="mt-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-              No differences in this filter
+              {t.studio.diff.emptyTitle}
             </h3>
             <p className="mt-1 text-xs text-emerald-800/80 dark:text-emerald-200/80">
-              Baseline and current topologies match for the selected severity.
+              {t.studio.diff.emptyBody}
             </p>
           </div>
         ) : (

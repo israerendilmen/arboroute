@@ -731,7 +731,7 @@ export function ApiTreeCanvas({
         <div
           data-canvas-ui="true"
           onClick={handleMinimapClick}
-          title="Click to jump viewport"
+          title={t.studio.canvas.minimapJump}
           style={{ width: miniW, height: miniH }}
           className="absolute right-3 bottom-14 z-20 hidden cursor-crosshair overflow-hidden rounded-xl border border-slate-200 bg-white/90 shadow-md backdrop-blur-md md:block dark:border-slate-700 dark:bg-slate-900/92"
         >
@@ -841,7 +841,7 @@ export function ApiTreeCanvas({
             <button
               type="button"
               onClick={() => setShowMinimap((v) => !v)}
-              title="Toggle mini-map"
+              title={t.studio.canvas.toggleMinimap}
               className={`hidden h-7 w-7 items-center justify-center rounded-lg md:flex ${
                 showMinimap
                   ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
@@ -853,7 +853,7 @@ export function ApiTreeCanvas({
             <button
               type="button"
               onClick={handleQuickSvgDownload}
-              title="Download SVG diagram"
+              title={t.studio.canvas.downloadSvg}
               className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <ImageDown className="h-3.5 w-3.5" />

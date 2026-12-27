@@ -91,6 +91,10 @@ export interface Dictionary {
       empty: string;
       clearSelection: string;
       clickHint: string;
+      minimapJump: string;
+      toggleMinimap: string;
+      downloadSvg: string;
+      dropFilePrompt: string;
     };
     tree: {
       empty: string;
@@ -130,6 +134,82 @@ export interface Dictionary {
       traceEmpty: string;
       asyncHops: string;
       totalSync: string;
+      coverageTitle: string;
+      methodMix: string;
+      authPosture: string;
+      projectCoverage: string;
+      docsCompleteness: string;
+    };
+    diff: {
+      title: string;
+      subtitle: string;
+      copyReport: string;
+      copiedReport: string;
+      baseline: string;
+      pasteBaseline: string;
+      usingPasted: string;
+      pastePlaceholder: string;
+      compareButton: string;
+      parseEmpty: string;
+      parseError: string;
+      breaking: string;
+      warnings: string;
+      added: string;
+      modified: string;
+      removed: string;
+      allChanges: string;
+      safeChanges: string;
+      linksLabel: string;
+      projectsLabel: string;
+      emptyTitle: string;
+      emptyBody: string;
+    };
+    toast: {
+      duplicated: string;
+      workspaceDeleted: string;
+      svgDownloaded: string;
+      serviceCreated: string;
+      serviceUpdated: string;
+      serviceDeleted: string;
+      endpointCreated: string;
+      endpointUpdated: string;
+      endpointDeleted: string;
+      edgeAdded: string;
+      edgeRemoved: string;
+      projectCreated: string;
+      projectUpdated: string;
+      projectDeleted: string;
+      imported: string;
+      importFailed: string;
+      duplicateWorkspace: string;
+      deleteWorkspace: string;
+    };
+    confirm: {
+      deleteWorkspaceTitle: string;
+      deleteWorkspaceMessage: string;
+      deleteServiceTitle: string;
+      deleteEndpointTitle: string;
+      deleteProjectTitle: string;
+    };
+    snippets: {
+      title: string;
+      copy: string;
+      copied: string;
+      curl: string;
+      fetch: string;
+      axios: string;
+      python: string;
+    };
+    shortcuts: {
+      title: string;
+      hint: string;
+      openPalette: string;
+      focusSearch: string;
+      undo: string;
+      redo: string;
+      editNode: string;
+      openShortcuts: string;
+      closeModal: string;
     };
     palette: {
       placeholder: string;
@@ -216,22 +296,31 @@ export interface Dictionary {
       tabImport: string;
       tabJson: string;
       tabOpenApi: string;
+      tabSvg: string;
+      tabTypes: string;
       tabMermaid: string;
       tabMarkdown: string;
       importHint: string;
       uploadFile: string;
       loadSample: string;
+      loadSampleGraphql: string;
       loadSampleCurl: string;
       parsePreview: string;
       applyImport: string;
       detectedOpenApi: string;
       detectedPostman: string;
+      detectedGraphql: string;
       detectedCurl: string;
       detectedNative: string;
       invalidJson: string;
+      fileTooLarge: string;
       downloadJson: string;
       downloadOpenApi: string;
+      downloadSvg: string;
+      downloadTypes: string;
       downloadMarkdown: string;
+      dark: string;
+      light: string;
       copyCode: string;
       copied: string;
     };
@@ -370,6 +459,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
         empty: "No nodes match your current filters.",
         clearSelection: "Clear selection",
         clickHint: "Click any node to trace connections · Drag to pan · Scroll to zoom",
+        minimapJump: "Click to jump viewport",
+        toggleMinimap: "Toggle mini-map",
+        downloadSvg: "Download SVG diagram",
+        dropFilePrompt: "Drop an OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL, or ApiTree JSON file to import",
       },
       tree: {
         empty: "No endpoints match your current filters.",
@@ -412,6 +505,87 @@ export const dictionaries: Record<Locale, Dictionary> = {
         traceEmpty: "No downstream call hops.",
         asyncHops: "async triggers",
         totalSync: "sync total",
+        coverageTitle: "API Coverage & Posture Breakdown",
+        methodMix: "HTTP Method Mix",
+        authPosture: "Auth Posture",
+        projectCoverage: "Project linkage coverage",
+        docsCompleteness: "Documentation completeness",
+      },
+      diff: {
+        title: "API Topology Diff & Breaking-Change Comparator",
+        subtitle:
+          "Compare a baseline snapshot against your active workspace to catch breaking removals, auth tightening, and deprecations before release.",
+        copyReport: "Copy PR Diff Report (MD)",
+        copiedReport: "Copied PR Report",
+        baseline: "Baseline",
+        pasteBaseline: "Paste baseline spec",
+        usingPasted: "Using pasted spec",
+        pastePlaceholder:
+          "Paste baseline OpenAPI JSON/YAML, Postman JSON, GraphQL SDL, cURL, or ApiTree JSON...",
+        compareButton: "Compare pasted baseline",
+        parseEmpty:
+          "Paste a baseline OpenAPI JSON/YAML, Postman, GraphQL, cURL, or ApiTree JSON spec.",
+        parseError: "Could not parse baseline spec.",
+        breaking: "Breaking",
+        warnings: "Warnings",
+        added: "Added",
+        modified: "Modified",
+        removed: "Removed",
+        allChanges: "All changes",
+        safeChanges: "Added / Safe",
+        linksLabel: "Links",
+        projectsLabel: "Projects",
+        emptyTitle: "No differences in this filter",
+        emptyBody:
+          "Baseline and current topologies match for the selected severity.",
+      },
+      toast: {
+        duplicated: "Workspace duplicated",
+        workspaceDeleted: "Workspace deleted",
+        svgDownloaded: "SVG diagram downloaded",
+        serviceCreated: "Service created",
+        serviceUpdated: "Service updated",
+        serviceDeleted: "Service deleted",
+        endpointCreated: "Endpoint created",
+        endpointUpdated: "Endpoint updated",
+        endpointDeleted: "Endpoint deleted",
+        edgeAdded: "Connection added",
+        edgeRemoved: "Connection removed",
+        projectCreated: "Project created",
+        projectUpdated: "Project updated",
+        projectDeleted: "Project deleted",
+        imported: "Imported workspace",
+        importFailed: "Could not import dropped file",
+        duplicateWorkspace: "Duplicate workspace",
+        deleteWorkspace: "Delete custom workspace",
+      },
+      confirm: {
+        deleteWorkspaceTitle: "Delete workspace?",
+        deleteWorkspaceMessage:
+          "Remove this custom workspace from local storage? This cannot be undone.",
+        deleteServiceTitle: "Delete service?",
+        deleteEndpointTitle: "Delete endpoint?",
+        deleteProjectTitle: "Delete project?",
+      },
+      snippets: {
+        title: "Code snippets",
+        copy: "Copy",
+        copied: "Copied",
+        curl: "cURL",
+        fetch: "Fetch TS",
+        axios: "Axios",
+        python: "Python",
+      },
+      shortcuts: {
+        title: "Keyboard shortcuts",
+        hint: "Press Esc to close this dialog.",
+        openPalette: "Open command palette",
+        focusSearch: "Focus endpoint search",
+        undo: "Undo last edit",
+        redo: "Redo edit",
+        editNode: "Edit service, endpoint, or project",
+        openShortcuts: "Show keyboard shortcuts",
+        closeModal: "Close active dialog or menu",
       },
       palette: {
         placeholder: "Type a command, endpoint path, service, or project…",
@@ -499,23 +673,32 @@ export const dictionaries: Record<Locale, Dictionary> = {
         tabImport: "Import",
         tabJson: "ApiTree JSON",
         tabOpenApi: "OpenAPI 3.1",
+        tabSvg: "SVG Vector",
+        tabTypes: "TS Types",
         tabMermaid: "Mermaid",
         tabMarkdown: "Markdown",
         importHint:
-          "Paste OpenAPI 3.0/3.1 JSON, Swagger 2.0 JSON, Postman Collection v2.1 JSON, cURL command(s), or ApiTree JSON — or upload a .json file.",
+          "Paste OpenAPI 3.0/3.1 (JSON or YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL command(s), or ApiTree JSON — or upload a file.",
         uploadFile: "Upload file",
         loadSample: "Sample OpenAPI",
+        loadSampleGraphql: "Sample GraphQL",
         loadSampleCurl: "Sample cURL",
         parsePreview: "Preview import",
         applyImport: "Load into Studio",
         detectedOpenApi: "Detected OpenAPI/Swagger spec",
         detectedPostman: "Detected Postman Collection",
+        detectedGraphql: "Detected GraphQL SDL",
         detectedCurl: "Detected cURL command(s)",
         detectedNative: "Detected ApiTree document",
-        invalidJson: "Invalid JSON or unrecognized cURL input.",
+        invalidJson: "Invalid JSON/YAML, GraphQL SDL, or unrecognized cURL input.",
+        fileTooLarge: "File exceeds 2 MB limit.",
         downloadJson: "Download JSON",
         downloadOpenApi: "Download OpenAPI 3.1",
+        downloadSvg: "Download SVG",
+        downloadTypes: "Download .ts",
         downloadMarkdown: "Download Markdown",
+        dark: "Dark",
+        light: "Light",
         copyCode: "Copy",
         copied: "Copied",
       },
@@ -677,6 +860,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
         empty: "Filtrelerle eşleşen düğüm bulunamadı.",
         clearSelection: "Seçimi temizle",
         clickHint: "Bağlantıları izlemek için düğüme tıkla · Sürükle: kaydır · Kaydır: yakınlaştır",
+        minimapJump: "Görünümü taşımak için tıkla",
+        toggleMinimap: "Mini-haritayı aç/kapat",
+        downloadSvg: "SVG diyagramı indir",
+        dropFilePrompt: "İçe aktarmak için OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL veya ApiTree JSON dosyası bırak",
       },
       tree: {
         empty: "Filtrelerle eşleşen uç bulunamadı.",
@@ -719,6 +906,87 @@ export const dictionaries: Record<Locale, Dictionary> = {
         traceEmpty: "Alt çağrı adımı yok.",
         asyncHops: "asenkron tetik",
         totalSync: "senkron toplam",
+        coverageTitle: "API Kapsamı ve Güvenlik Dağılımı",
+        methodMix: "HTTP Metot Dağılımı",
+        authPosture: "Kimlik Doğrulama Dağılımı",
+        projectCoverage: "Proje bağlantı kapsamı",
+        docsCompleteness: "Dokümantasyon tamlığı",
+      },
+      diff: {
+        title: "API Topoloji Karşılaştırıcı (Diff)",
+        subtitle:
+          "Yayın öncesi kırıcı kaldırmaları, sıkılaşan kimlik doğrulamayı ve deprecated geçişlerini yakalamak için bir temel şemayı aktif çalışma alanıyla kıyasla.",
+        copyReport: "PR Diff Raporunu Kopyala (MD)",
+        copiedReport: "PR Raporu Kopyalandı",
+        baseline: "Temel şema",
+        pasteBaseline: "Temel şema yapıştır",
+        usingPasted: "Yapıştırılan şema aktif",
+        pastePlaceholder:
+          "Temel OpenAPI JSON/YAML, Postman JSON, GraphQL SDL, cURL veya ApiTree JSON yapıştır...",
+        compareButton: "Yapıştırılan şemayla kıyasla",
+        parseEmpty:
+          "OpenAPI JSON/YAML, Postman, GraphQL, cURL veya ApiTree JSON şeması yapıştır.",
+        parseError: "Temel şema ayrıştırılamadı.",
+        breaking: "Kırıcı",
+        warnings: "Uyarı",
+        added: "Eklenen",
+        modified: "Değişen",
+        removed: "Silinen",
+        allChanges: "Tüm değişiklikler",
+        safeChanges: "Eklenen / Güvenli",
+        linksLabel: "Bağlantılar",
+        projectsLabel: "Projeler",
+        emptyTitle: "Bu filtrede fark yok",
+        emptyBody:
+          "Seçilen önem derecesinde temel ve mevcut topolojiler birebir aynı.",
+      },
+      toast: {
+        duplicated: "Çalışma alanı çoğaltıldı",
+        workspaceDeleted: "Çalışma alanı silindi",
+        svgDownloaded: "SVG diyagramı indirildi",
+        serviceCreated: "Servis oluşturuldu",
+        serviceUpdated: "Servis güncellendi",
+        serviceDeleted: "Servis silindi",
+        endpointCreated: "Uç oluşturuldu",
+        endpointUpdated: "Uç güncellendi",
+        endpointDeleted: "Uç silindi",
+        edgeAdded: "Bağlantı eklendi",
+        edgeRemoved: "Bağlantı kaldırıldı",
+        projectCreated: "Proje oluşturuldu",
+        projectUpdated: "Proje güncellendi",
+        projectDeleted: "Proje silindi",
+        imported: "Çalışma alanı içe aktarıldı",
+        importFailed: "Bırakılan dosya içe aktarılamadı",
+        duplicateWorkspace: "Çalışma alanını çoğalt",
+        deleteWorkspace: "Özel alanı sil",
+      },
+      confirm: {
+        deleteWorkspaceTitle: "Çalışma alanı silinsin mi?",
+        deleteWorkspaceMessage:
+          "Bu özel çalışma alanı yerel depolamadan kaldırılsın mı? Bu işlem geri alınamaz.",
+        deleteServiceTitle: "Servis silinsin mi?",
+        deleteEndpointTitle: "Uç silinsin mi?",
+        deleteProjectTitle: "Proje silinsin mi?",
+      },
+      snippets: {
+        title: "Kod örnekleri",
+        copy: "Kopyala",
+        copied: "Kopyalandı",
+        curl: "cURL",
+        fetch: "Fetch TS",
+        axios: "Axios",
+        python: "Python",
+      },
+      shortcuts: {
+        title: "Klavye kısayolları",
+        hint: "Pencereyi kapatmak için Esc tuşuna bas.",
+        openPalette: "Komut paletini aç",
+        focusSearch: "Uç aramaya odaklan",
+        undo: "Son işlemi geri al",
+        redo: "İşlemi ileri al",
+        editNode: "Servis, uç veya projeyi düzenle",
+        openShortcuts: "Klavye kısayollarını göster",
+        closeModal: "Açık pencere veya menüyü kapat",
       },
       palette: {
         placeholder: "Komut, uç yolu, servis veya proje ara…",
@@ -806,23 +1074,32 @@ export const dictionaries: Record<Locale, Dictionary> = {
         tabImport: "İçe Aktar",
         tabJson: "ApiTree JSON",
         tabOpenApi: "OpenAPI 3.1",
+        tabSvg: "SVG Vektör",
+        tabTypes: "TS Tipleri",
         tabMermaid: "Mermaid",
         tabMarkdown: "Markdown",
         importHint:
-          "OpenAPI 3.0/3.1 JSON, Swagger 2.0 JSON, Postman Collection v2.1 JSON, cURL komutu veya ApiTree JSON yapıştır — ya da dosya yükle.",
+          "OpenAPI 3.0/3.1 (JSON veya YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL komutu veya ApiTree JSON yapıştır — ya da dosya yükle.",
         uploadFile: "Dosya yükle",
         loadSample: "Örnek OpenAPI",
+        loadSampleGraphql: "Örnek GraphQL",
         loadSampleCurl: "Örnek cURL",
         parsePreview: "Önizle",
         applyImport: "Stüdyoya Yükle",
         detectedOpenApi: "OpenAPI/Swagger şeması algılandı",
         detectedPostman: "Postman Collection algılandı",
+        detectedGraphql: "GraphQL SDL algılandı",
         detectedCurl: "cURL komutu algılandı",
         detectedNative: "ApiTree belgesi algılandı",
-        invalidJson: "Geçersiz JSON veya tanınmayan cURL girdisi.",
+        invalidJson: "Geçersiz JSON/YAML, GraphQL SDL veya tanınmayan cURL girdisi.",
+        fileTooLarge: "Dosya 2 MB sınırını aşıyor.",
         downloadJson: "JSON İndir",
         downloadOpenApi: "OpenAPI 3.1 İndir",
+        downloadSvg: "SVG İndir",
+        downloadTypes: ".ts İndir",
         downloadMarkdown: "Markdown İndir",
+        dark: "Koyu",
+        light: "Açık",
         copyCode: "Kopyala",
         copied: "Kopyalandı",
       },

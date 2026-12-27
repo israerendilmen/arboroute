@@ -162,7 +162,7 @@ export function CommandPalette({
             {
               id: "act-dup-ws",
               group: "actions" as const,
-              label: "Duplicate workspace",
+              label: t.studio.toast.duplicateWorkspace,
               icon: <CopyPlus className="h-3.5 w-3.5" />,
               onRun: onDuplicateWorkspace,
             },
@@ -173,7 +173,7 @@ export function CommandPalette({
             {
               id: "act-dl-svg",
               group: "actions" as const,
-              label: "Download SVG diagram",
+              label: t.studio.canvas.downloadSvg,
               icon: <ImageDown className="h-3.5 w-3.5" />,
               onRun: onDownloadSvg,
             },
