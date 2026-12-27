@@ -83,12 +83,26 @@ export function getEdgeColor(relation: EdgeRelationType): string {
   }
 }
 
+export function collectUniqueTags(doc: ApiTreeDocument): string[] {
+  const map = new Map<string, string>();
+  for (const ep of doc.endpoints) {
+    for (const raw of ep.tags ?? []) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      const lower = trimmed.toLowerCase();
+      if (!map.has(lower)) map.set(lower, trimmed);
+    }
+  }
+  return [...map.values()].sort((a, b) => a.localeCompare(b));
+}
+
 export function filterEndpoints(
   doc: ApiTreeDocument,
   filters?: CanvasFilters
 ): ApiEndpoint[] {
   if (!filters) return doc.endpoints;
   const q = (filters.search ?? "").trim().toLowerCase();
+  const tagFilter = (filters.tag ?? "").trim().toLowerCase();
   const methodSet =
     filters.methods && filters.methods.length > 0
       ? new Set(filters.methods)
@@ -110,6 +124,12 @@ export function filterEndpoints(
     if (methodSet && !methodSet.has(ep.method)) return false;
     if (statusSet && !statusSet.has(ep.status)) return false;
     if (projectEndpointSet && !projectEndpointSet.has(ep.id)) return false;
+    if (
+      tagFilter &&
+      !(ep.tags ?? []).some((t) => t.trim().toLowerCase() === tagFilter)
+    ) {
+      return false;
+    }
     if (q) {
       const hay = [
         ep.method,
@@ -328,6 +348,7 @@ export function computeTreeLayout(
 
   const hasFilter = Boolean(
     filters?.search?.trim() ||
+      filters?.tag?.trim() ||
       (filters?.methods && filters.methods.length > 0) ||
       (filters?.statuses && filters.statuses.length > 0) ||
       filters?.serviceId ||

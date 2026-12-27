@@ -3,7 +3,12 @@
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
-import { createUniqueId } from "@/lib/security";
+import {
+  createUniqueId,
+  sanitizeBaseUrl,
+  sanitizeExternalUrl,
+  sanitizeText,
+} from "@/lib/security";
 import {
   PROJECT_COLORS,
   SERVICE_COLORS,
@@ -150,12 +155,43 @@ export function EntityModal({
   const [epNotes, setEpNotes] = useState(
     request.kind === "endpoint" ? request.editing?.notes ?? "" : ""
   );
+  const [epTags, setEpTags] = useState(
+    request.kind === "endpoint" ? (request.editing?.tags ?? []).join(", ") : ""
+  );
   const [epReqExample, setEpReqExample] = useState(
     request.kind === "endpoint" ? request.editing?.requestExample ?? "" : ""
   );
   const [epResExample, setEpResExample] = useState(
     request.kind === "endpoint" ? request.editing?.responseExample ?? "" : ""
   );
+  const [edgeError, setEdgeError] = useState<string | null>(null);
+
+  const checkJson = (raw: string): "empty" | "valid" | "invalid" => {
+    const trimmed = raw.trim();
+    if (!trimmed) return "empty";
+    try {
+      JSON.parse(trimmed);
+      return "valid";
+    } catch {
+      return "invalid";
+    }
+  };
+
+  const formatJsonField = (
+    raw: string,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    try {
+      setter(JSON.stringify(JSON.parse(trimmed), null, 2));
+    } catch {
+      // leave invalid JSON untouched so user can fix it
+    }
+  };
+
+  const reqJsonState = checkJson(epReqExample);
+  const resJsonState = checkJson(epResExample);
 
   // Edge fields
   const [edgeFrom, setEdgeFrom] = useState(
@@ -227,7 +263,7 @@ export function EntityModal({
         {
           id: request.editing?.id ?? createUniqueId("svc"),
           name: svcName.trim(),
-          baseUrl: svcBaseUrl.trim() || "/",
+          baseUrl: sanitizeBaseUrl(svcBaseUrl),
           owner: svcOwner.trim() || undefined,
           description: svcDesc.trim(),
           color: svcColor,
@@ -237,6 +273,17 @@ export function EntityModal({
     } else if (request.kind === "endpoint") {
       if (!epPath.trim() || !epServiceId) return;
       const lat = epLatency.trim() ? Number(epLatency) : undefined;
+      const seenTag = new Set<string>();
+      const normalizedTags: string[] = [];
+      for (const rawTag of epTags.split(",")) {
+        const cleaned = sanitizeText(rawTag, 40);
+        if (!cleaned) continue;
+        const lower = cleaned.toLowerCase();
+        if (seenTag.has(lower)) continue;
+        seenTag.add(lower);
+        normalizedTags.push(cleaned);
+        if (normalizedTags.length >= 12) break;
+      }
       onSaveEndpoint(
         {
           id: request.editing?.id ?? createUniqueId("ep"),
@@ -253,12 +300,23 @@ export function EntityModal({
           notes: epNotes.trim() || undefined,
           requestExample: epReqExample.trim() || undefined,
           responseExample: epResExample.trim() || undefined,
-          tags: request.editing?.tags,
+          tags: normalizedTags.length > 0 ? normalizedTags : undefined,
         },
         Boolean(request.editing)
       );
     } else if (request.kind === "edge") {
       if (!edgeFrom || !edgeTo || edgeFrom === edgeTo) return;
+      const duplicate = doc.edges.some(
+        (ed) =>
+          ed.fromEndpointId === edgeFrom &&
+          ed.toEndpointId === edgeTo &&
+          ed.relation === edgeRelation
+      );
+      if (duplicate) {
+        setEdgeError(t.studio.modal.duplicateEdgeError);
+        return;
+      }
+      setEdgeError(null);
       onSaveEdge({
         id: createUniqueId("edge"),
         fromEndpointId: edgeFrom,
@@ -269,6 +327,7 @@ export function EntityModal({
       });
     } else {
       if (!prjName.trim()) return;
+      const safeRepo = sanitizeExternalUrl(prjRepo);
       onSaveProject(
         {
           id: request.editing?.id ?? createUniqueId("prj"),
@@ -276,7 +335,7 @@ export function EntityModal({
           type: prjType,
           environment: prjEnv.trim() || "production",
           description: prjDesc.trim(),
-          repoUrl: prjRepo.trim() || undefined,
+          repoUrl: safeRepo || undefined,
           color: prjColor,
           endpointIds: request.editing?.endpointIds ?? [],
         },
@@ -309,7 +368,7 @@ export function EntityModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="max-h-[75vh] space-y-4 overflow-y-auto p-5 text-xs">
+        <form onSubmit={handleSubmit} className="max-h-[78vh] space-y-3.5 overflow-y-auto p-5 text-xs">
           {request.kind === "service" && (
             <>
               <div>
@@ -545,6 +604,18 @@ export function EntityModal({
 
               <div>
                 <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.tags}
+                </label>
+                <input
+                  value={epTags}
+                  onChange={(e) => setEpTags(e.target.value)}
+                  placeholder={t.studio.modal.tagsPlaceholder}
+                  className={`${inputCls} font-mono text-xs`}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
                   {t.studio.modal.notes}
                 </label>
                 <textarea
@@ -557,9 +628,35 @@ export function EntityModal({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
-                    {t.studio.modal.requestExample}
-                  </label>
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                    <label className="whitespace-nowrap font-semibold text-slate-600 dark:text-slate-300">
+                      {t.studio.modal.requestExample}
+                    </label>
+                    {reqJsonState !== "empty" && (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                            reqJsonState === "valid"
+                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                              : "bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                          }`}
+                        >
+                          {reqJsonState === "valid"
+                            ? t.studio.modal.validJson
+                            : t.studio.modal.invalidJson}
+                        </span>
+                        {reqJsonState === "valid" && (
+                          <button
+                            type="button"
+                            onClick={() => formatJsonField(epReqExample, setEpReqExample)}
+                            className="whitespace-nowrap text-[10px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                          >
+                            {t.studio.modal.formatJson}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                   <textarea
                     rows={3}
                     value={epReqExample}
@@ -569,9 +666,35 @@ export function EntityModal({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
-                    {t.studio.modal.responseExample}
-                  </label>
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                    <label className="whitespace-nowrap font-semibold text-slate-600 dark:text-slate-300">
+                      {t.studio.modal.responseExample}
+                    </label>
+                    {resJsonState !== "empty" && (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                            resJsonState === "valid"
+                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                              : "bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                          }`}
+                        >
+                          {resJsonState === "valid"
+                            ? t.studio.modal.validJson
+                            : t.studio.modal.invalidJson}
+                        </span>
+                        {resJsonState === "valid" && (
+                          <button
+                            type="button"
+                            onClick={() => formatJsonField(epResExample, setEpResExample)}
+                            className="whitespace-nowrap text-[10px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                          >
+                            {t.studio.modal.formatJson}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                   <textarea
                     rows={3}
                     value={epResExample}
@@ -592,7 +715,10 @@ export function EntityModal({
                 </label>
                 <select
                   value={edgeFrom}
-                  onChange={(e) => setEdgeFrom(e.target.value)}
+                  onChange={(e) => {
+                    setEdgeFrom(e.target.value);
+                    setEdgeError(null);
+                  }}
                   className={`${inputCls} font-mono text-xs`}
                 >
                   {doc.endpoints.map((ep) => (
@@ -608,7 +734,10 @@ export function EntityModal({
                 </label>
                 <select
                   value={edgeTo}
-                  onChange={(e) => setEdgeTo(e.target.value)}
+                  onChange={(e) => {
+                    setEdgeTo(e.target.value);
+                    setEdgeError(null);
+                  }}
                   className={`${inputCls} font-mono text-xs`}
                 >
                   {doc.endpoints.map((ep) => (
@@ -625,9 +754,10 @@ export function EntityModal({
                   </label>
                   <select
                     value={edgeRelation}
-                    onChange={(e) =>
-                      setEdgeRelation(e.target.value as EdgeRelationType)
-                    }
+                    onChange={(e) => {
+                      setEdgeRelation(e.target.value as EdgeRelationType);
+                      setEdgeError(null);
+                    }}
                     className={inputCls}
                   >
                     {RELATIONS.map((r) => (
@@ -658,6 +788,11 @@ export function EntityModal({
                 />
                 {t.studio.modal.asyncEdge}
               </label>
+              {edgeError && (
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                  {edgeError}
+                </div>
+              )}
             </>
           )}
 

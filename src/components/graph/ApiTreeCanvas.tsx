@@ -8,13 +8,18 @@ import React, {
   useState,
 } from "react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  FileUp,
   Globe,
   Handshake,
   ImageDown,
   Map as MapIcon,
   Maximize2,
   Minus,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
   Server,
@@ -24,6 +29,11 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { MethodBadge, StatusDot } from "@/components/ui/MethodBadge";
+import {
+  downloadBlobFile,
+  downloadTextFile,
+  exportSvgToPngBlob,
+} from "@/lib/download";
 import { exportApiTreeToSvg } from "@/lib/exporters";
 import {
   computeImpactAnalysis,
@@ -47,12 +57,41 @@ const EDGE_RELATIONS: EdgeRelationType[] = [
   "publishes",
 ];
 
+export interface ActiveFlowHop {
+  edgeId: string;
+  fromId: string;
+  toId: string;
+  stepIndex: number;
+  totalSteps: number;
+  relationLabel: string;
+  fromPath: string;
+  toPath: string;
+  cumulativeSyncMs: number;
+  async: boolean;
+}
+
+export interface FlowStepperControls {
+  playing: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+  onTogglePlay: () => void;
+  onStop: () => void;
+}
+
 interface ApiTreeCanvasProps {
   document: ApiTreeDocument;
   filters?: CanvasFilters;
   selection: SelectionTarget;
   onSelect: (target: SelectionTarget) => void;
   onEditNode?: (target: SelectionTarget) => void;
+  activeFlowHop?: ActiveFlowHop | null;
+  flowControls?: FlowStepperControls | null;
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
+  onQuickAddService?: () => void;
+  onOpenImport?: () => void;
+  onSvgDownloaded?: () => void;
+  onPngDownloaded?: () => void;
   compact?: boolean;
   className?: string;
 }
@@ -80,6 +119,14 @@ export function ApiTreeCanvas({
   selection,
   onSelect,
   onEditNode,
+  activeFlowHop = null,
+  flowControls = null,
+  hasActiveFilters = false,
+  onClearFilters,
+  onQuickAddService,
+  onOpenImport,
+  onSvgDownloaded,
+  onPngDownloaded,
   compact = false,
   className = "",
 }: ApiTreeCanvasProps) {
@@ -148,13 +195,19 @@ export function ApiTreeCanvas({
 
   const handleQuickSvgDownload = () => {
     const svg = exportApiTreeToSvg(doc, theme);
-    const blob = new Blob([svg], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `apitree-${slugify(doc.name)}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(svg, `apitree-${slugify(doc.name)}.svg`, "image/svg+xml");
+    onSvgDownloaded?.();
+  };
+
+  const handleQuickPngDownload = async () => {
+    try {
+      const svg = exportApiTreeToSvg(doc, theme);
+      const blob = await exportSvgToPngBlob(svg, 2);
+      downloadBlobFile(blob, `apitree-${slugify(doc.name)}.png`);
+      onPngDownloaded?.();
+    } catch {
+      // swallow rasterization error on quick action button
+    }
   };
 
   const miniW = 168;
@@ -184,7 +237,7 @@ export function ApiTreeCanvas({
     });
   };
 
-  const zoomAt = (factor: number) => {
+  const zoomAt = useCallback((factor: number) => {
     const el = containerRef.current;
     const cx = el ? el.clientWidth / 2 : 400;
     const cy = el ? el.clientHeight / 2 : 250;
@@ -197,7 +250,35 @@ export function ApiTreeCanvas({
       }));
       return next;
     });
-  };
+  }, []);
+
+  useEffect(() => {
+    if (compact) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        zoomAt(1.18);
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        zoomAt(0.85);
+      } else if (e.key === "0") {
+        e.preventDefault();
+        fitToView();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [compact, fitToView, zoomAt]);
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (compact && !e.ctrlKey && !e.metaKey) return;
@@ -293,9 +374,43 @@ export function ApiTreeCanvas({
     >
       {isEmpty ? (
         <div className="flex h-full items-center justify-center p-8 text-center">
-          <p className="rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-300">
-            {t.studio.canvas.empty}
-          </p>
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-6 py-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              {t.studio.canvas.empty}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {hasActiveFilters && onClearFilters && (
+                <button
+                  type="button"
+                  onClick={onClearFilters}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  {t.studio.filters.clear}
+                </button>
+              )}
+              {!hasActiveFilters && onQuickAddService && (
+                <button
+                  type="button"
+                  onClick={onQuickAddService}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t.studio.canvas.addFirstService}
+                </button>
+              )}
+              {!hasActiveFilters && onOpenImport && (
+                <button
+                  type="button"
+                  onClick={onOpenImport}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <FileUp className="h-3.5 w-3.5" />
+                  {t.studio.canvas.importSpec}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       ) : (
         <div
@@ -413,13 +528,16 @@ export function ApiTreeCanvas({
 
             {/* Inter-endpoint dependency arcs */}
             {layout.edgeCurves.map((c) => {
+              const isFlowEdge = activeFlowHop?.edgeId === c.id;
               const matchesRelation =
                 !activeRelation || c.relation === activeRelation;
-              const active =
-                matchesRelation &&
-                (!hasSelection || impact.highlightedEdgeIds.has(c.id));
+              const active = activeFlowHop
+                ? isFlowEdge
+                : matchesRelation &&
+                  (!hasSelection || impact.highlightedEdgeIds.has(c.id));
               const markerId = `arrow-${c.color.slice(1)}`;
-              const dimmed = hasSelection || activeRelation !== null;
+              const dimmed =
+                Boolean(activeFlowHop) || hasSelection || activeRelation !== null;
               return (
                 <g
                   key={c.id}
@@ -430,11 +548,13 @@ export function ApiTreeCanvas({
                     d={c.path}
                     fill="none"
                     stroke={c.color}
-                    strokeWidth={active && dimmed ? 2.6 : 1.9}
-                    strokeDasharray={c.async ? "5 5" : undefined}
+                    strokeWidth={isFlowEdge ? 3.5 : active && dimmed ? 2.6 : 1.9}
+                    strokeDasharray={
+                      c.async || isFlowEdge ? "6 5" : undefined
+                    }
                     markerEnd={`url(#${markerId})`}
                     className={
-                      c.async || (dimmed && active)
+                      c.async || isFlowEdge || (dimmed && active)
                         ? "animate-dash-flow"
                         : undefined
                     }
@@ -538,8 +658,11 @@ export function ApiTreeCanvas({
             const ep = node.data;
             const isSelected =
               selection?.kind === "endpoint" && selection.id === ep.id;
-            const isHighlighted =
-              !hasSelection || impact.highlightedEndpointIds.has(ep.id);
+            const isFlowFrom = activeFlowHop?.fromId === ep.id;
+            const isFlowTo = activeFlowHop?.toId === ep.id;
+            const isHighlighted = activeFlowHop
+              ? isFlowFrom || isFlowTo
+              : !hasSelection || impact.highlightedEndpointIds.has(ep.id);
             const prjCount = projectCountByEndpoint.get(ep.id) ?? 0;
 
             return (
@@ -561,16 +684,22 @@ export function ApiTreeCanvas({
                   width: node.width,
                   height: node.height,
                   opacity: isHighlighted ? 1 : 0.2,
-                  boxShadow: isSelected
-                    ? "0 0 0 2px rgba(56,189,248,0.55), 0 12px 24px -10px rgba(56,189,248,0.45)"
-                    : undefined,
+                  boxShadow: isFlowTo
+                    ? "0 0 0 2.5px rgba(245,158,11,0.75), 0 14px 28px -8px rgba(245,158,11,0.55)"
+                    : isFlowFrom
+                      ? "0 0 0 2.5px rgba(56,189,248,0.8), 0 14px 28px -8px rgba(56,189,248,0.55)"
+                      : isSelected
+                        ? "0 0 0 2px rgba(56,189,248,0.55), 0 12px 24px -10px rgba(56,189,248,0.45)"
+                        : undefined,
                 }}
                 className={`group absolute flex flex-col justify-between rounded-xl border bg-white px-3.5 py-2.5 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-[#0f172a] ${
-                  isSelected
-                    ? "border-sky-500 dark:border-sky-400"
-                    : ep.status === "deprecated"
-                      ? "border-rose-300/90 dark:border-rose-500/40"
-                      : "border-slate-200 dark:border-slate-800"
+                  isFlowTo
+                    ? "border-amber-500 dark:border-amber-400"
+                    : isFlowFrom || isSelected
+                      ? "border-sky-500 dark:border-sky-400"
+                      : ep.status === "deprecated"
+                        ? "border-rose-300/90 dark:border-rose-500/40"
+                        : "border-slate-200 dark:border-slate-800"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -669,11 +798,11 @@ export function ApiTreeCanvas({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                    {prj.endpointIds.length} endpoints
+                    {prj.endpointIds.length} {t.studio.canvas.endpointsCount}
                   </span>
                   {usesDeprecated && (
                     <span className="rounded-full bg-rose-500/12 px-1.5 py-0.5 text-[9px] font-semibold text-rose-600 dark:text-rose-300">
-                      deprecated
+                      {t.studio.canvas.deprecatedBadge}
                     </span>
                   )}
                 </div>
@@ -854,13 +983,98 @@ export function ApiTreeCanvas({
               type="button"
               onClick={handleQuickSvgDownload}
               title={t.studio.canvas.downloadSvg}
+              aria-label={t.studio.canvas.downloadSvg}
               className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <ImageDown className="h-3.5 w-3.5" />
             </button>
+            <button
+              type="button"
+              onClick={() => void handleQuickPngDownload()}
+              title={t.studio.canvas.downloadPng}
+              aria-label={t.studio.canvas.downloadPng}
+              className="flex h-7 items-center justify-center rounded-lg px-1.5 font-mono text-[10px] font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              PNG
+            </button>
           </>
         )}
       </div>
+
+      {/* Interactive Flow Stepper HUD */}
+      {!compact && activeFlowHop && flowControls && (
+        <div
+          data-canvas-ui="true"
+          className="absolute bottom-14 left-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 rounded-2xl border border-sky-500/35 bg-white/95 px-3 py-2 shadow-xl backdrop-blur-md dark:border-sky-500/30 dark:bg-slate-900/95"
+        >
+          <span className="rounded-full bg-sky-500/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-sky-700 dark:text-sky-300">
+            {t.studio.flow.step} {activeFlowHop.stepIndex + 1} {t.studio.flow.of}{" "}
+            {activeFlowHop.totalSteps}
+          </span>
+          <div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-slate-700 dark:text-slate-200">
+            <span className="max-w-[140px] truncate">{activeFlowHop.fromPath}</span>
+            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-700 dark:text-amber-300">
+              {activeFlowHop.relationLabel}
+            </span>
+            <span className="max-w-[140px] truncate font-semibold text-slate-900 dark:text-white">
+              {activeFlowHop.toPath}
+            </span>
+          </div>
+          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            {activeFlowHop.async
+              ? t.studio.flow.asyncHop
+              : `${activeFlowHop.cumulativeSyncMs}ms`}
+          </span>
+          <div className="flex items-center gap-0.5 border-l border-slate-200 pl-2 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={flowControls.onPrev}
+              disabled={activeFlowHop.stepIndex <= 0}
+              aria-label={t.studio.flow.prev}
+              title={t.studio.flow.prev}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={flowControls.onTogglePlay}
+              aria-label={
+                flowControls.playing ? t.studio.flow.pause : t.studio.flow.play
+              }
+              title={
+                flowControls.playing ? t.studio.flow.pause : t.studio.flow.play
+              }
+              className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500 text-slate-950 hover:bg-sky-400"
+            >
+              {flowControls.playing ? (
+                <Pause className="h-3 w-3" />
+              ) : (
+                <Play className="h-3 w-3" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={flowControls.onNext}
+              disabled={activeFlowHop.stepIndex >= activeFlowHop.totalSteps - 1}
+              aria-label={t.studio.flow.next}
+              title={t.studio.flow.next}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={flowControls.onStop}
+              aria-label={t.studio.flow.stop}
+              title={t.studio.flow.stop}
+              className="ml-0.5 flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-rose-500/10 hover:text-rose-500"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Hint / Clear Selection pill (offset right of dev indicator) */}
       <div

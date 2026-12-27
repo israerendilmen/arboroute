@@ -1,3 +1,4 @@
+import YAML from "yaml";
 import { computeTreeLayout, exportApiTreeToMermaid } from "./graph.ts";
 import { escapeXml, sanitizeHexColor } from "./security.ts";
 import type { ApiTreeDocument, AuthType, HttpMethod } from "../types/apitree.ts";
@@ -273,6 +274,11 @@ export function exportApiTreeToOpenApi(doc: ApiTreeDocument): string {
   };
 
   return JSON.stringify(spec, null, 2);
+}
+
+export function exportApiTreeToOpenApiYaml(doc: ApiTreeDocument): string {
+  const spec = JSON.parse(exportApiTreeToOpenApi(doc)) as Record<string, unknown>;
+  return YAML.stringify(spec, { lineWidth: 100 });
 }
 
 function tryParseJson(raw: string): unknown {

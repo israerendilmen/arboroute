@@ -11,6 +11,8 @@ import {
   ExternalLink,
   Link2,
   Pencil,
+  Play,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -48,6 +50,8 @@ interface InspectorDrawerProps {
   onAddEdgeFrom: (endpointId: string) => void;
   onDeleteEdge: (edgeId: string) => void;
   onToggleProjectEndpoint: (projectId: string, endpointId: string) => void;
+  onSelectTag?: (tag: string) => void;
+  onStartFlowTrace?: (endpointId: string) => void;
 }
 
 export function InspectorDrawer({
@@ -64,6 +68,8 @@ export function InspectorDrawer({
   onAddEdgeFrom,
   onDeleteEdge,
   onToggleProjectEndpoint,
+  onSelectTag,
+  onStartFlowTrace,
 }: InspectorDrawerProps) {
   const { t } = useApp();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -202,12 +208,33 @@ export function InspectorDrawer({
             )}
           </section>
 
-          {ep.notes && (
+            {ep.notes && (
             <section className="rounded-xl border border-amber-500/25 bg-amber-500/8 p-3 text-amber-800 dark:text-amber-200">
               <h4 className="mb-1 text-[10px] font-bold tracking-wider uppercase opacity-80">
                 {t.studio.inspector.notes}
               </h4>
               <p className="leading-relaxed">{ep.notes}</p>
+            </section>
+          )}
+
+          {ep.tags && ep.tags.length > 0 && (
+            <section>
+              <h4 className="mb-1.5 flex items-center gap-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                <Tag className="h-3 w-3" />
+                {t.studio.inspector.tags}
+              </h4>
+              <div className="flex flex-wrap gap-1.5">
+                {ep.tags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => onSelectTag?.(tag)}
+                    className="rounded-full border border-sky-500/25 bg-sky-500/8 px-2 py-0.5 font-mono text-[10.5px] font-medium text-sky-700 transition hover:bg-sky-500/18 dark:text-sky-300"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+              </div>
             </section>
           )}
 
@@ -243,7 +270,7 @@ export function InspectorDrawer({
                       </span>
                       {indirect && (
                         <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600 dark:text-amber-300">
-                          via caller
+                          {t.studio.inspector.viaCaller}
                         </span>
                       )}
                     </label>
@@ -407,6 +434,16 @@ export function InspectorDrawer({
                   </div>
                 )}
               </div>
+            )}
+            {trace.hops.length > 0 && onStartFlowTrace && (
+              <button
+                type="button"
+                onClick={() => onStartFlowTrace(ep.id)}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-500/25 dark:text-sky-300"
+              >
+                <Play className="h-3 w-3" />
+                {t.studio.flow.stepOnCanvas}
+              </button>
             )}
             <button
               type="button"

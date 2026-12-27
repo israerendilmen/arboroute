@@ -39,9 +39,11 @@ const SUPPORTED_FORMATS = [
   "Postman v2.1",
   "GraphQL SDL",
   "cURL",
+  "Flow Trace",
   "Code Snippets",
   "TypeScript SDK",
   "SVG Vector",
+  "PNG (2x)",
   "Mermaid",
   "Markdown",
 ];
@@ -103,16 +105,16 @@ export function LandingPage() {
           {
             icon: GitBranch,
             accent: "from-sky-500/15 to-indigo-500/10 text-sky-600 dark:text-sky-400",
-            title: "3 Bölgeli Topoloji Tuvali ve Mini-Harita",
+            title: "3 Bölgeli Tuval, Akış İzi ve Sunum Modu",
             description:
-              "Servisler, iç içe uç dalları ve bağlı projeler tek tuvalde. İlişki filtresi, yakınlaştırma, mini-harita ve çift tıklamayla hızlı düzenleme.",
+              "Servisler, uç dalları ve projeler tek tuvalde. Adım adım animasyonlu İstek Akış İzi, mini-harita, etiket filtresi ve tam ekran Sunum Modu (F).",
           },
           {
             icon: ShieldAlert,
             accent: "from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
-            title: "Sağlık Denetimi, Kapsam ve Kırıcı Değişiklik Simülatörü",
+            title: "Sağlık Denetimi, Tek Tıkla Düzeltme ve Simülatör",
             description:
-              "Aktif kullanılan deprecated uçlar, döngüsel bağımlılıklar, proje kapsam yüzdesi ve kimlik dağılımı için 0–100 skor ve Markdown geçiş listesi.",
+              "Aktif kullanılan deprecated uçlar, döngüsel bağımlılıklar ve kapsam metrikleri için 0–100 skor; bulgulardan tek tıkla düzenleme ve geçiş listesi.",
           },
           {
             icon: GitCompareArrows,
@@ -124,39 +126,39 @@ export function LandingPage() {
           {
             icon: FileCode2,
             accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
-            title: "Sürükle-Bırak Çoklu Format İçe Aktarma",
+            title: "Sürükle-Bırak İçe Aktarma ve Etiketleme",
             description:
-              "OpenAPI 3.0/3.1 (JSON veya YAML), Swagger 2.0, Postman v2.1, GraphQL SDL ve cURL dosyalarını doğrudan tuvale sürükleyip bırakın.",
+              "OpenAPI 3.0/3.1 (JSON/YAML), Swagger 2.0, Postman v2.1, GraphQL SDL ve cURL dosyalarını bırak; özel etiketler ve canlı JSON doğrulayıcıyla yönet.",
           },
           {
             icon: ImageDown,
             accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
-            title: "Kod Örnekleri, TypeScript Tipleri ve SVG",
+            title: "Kod Örnekleri, OpenAPI YAML ve 2x PNG",
             description:
-              "Her uç için cURL, Fetch TS, Axios ve Python kod örnekleri üretin; TypeScript rota tipleri, SVG, OpenAPI 3.1, Mermaid ve Markdown dışa aktarın.",
+              "Her uç için cURL, Fetch TS, Axios ve Python kodları kopyala; TypeScript tipleri, OpenAPI 3.1 JSON/YAML, SVG, 2x Retina PNG, Mermaid ve Markdown indir.",
           },
           {
             icon: ShieldCheck,
             accent: "from-violet-500/15 to-fuchsia-500/10 text-violet-600 dark:text-violet-400",
             title: "Güvenli, Sunucusuz ve Apache-2.0",
             description:
-              "Tüm şemalarınız tarayıcınızda kalır. Sıkı CSP başlıkları, URL/renk/SVG doğrulaması, ⌘K komut paleti ve Apache-2.0 marka koruması.",
+              "Tüm şemalarınız tarayıcınızda kalır. Sıkı CSP başlıkları, URL/renk/dosya adı temizliği, ⌘K komut paleti, canlı paylaşım linki ve Apache-2.0 lisansı.",
           },
         ]
       : [
           {
             icon: GitBranch,
             accent: "from-sky-500/15 to-indigo-500/10 text-sky-600 dark:text-sky-400",
-            title: "3-Zone Topology Canvas & Mini-Map",
+            title: "3-Zone Canvas, Flow Stepper & Presentation Mode",
             description:
-              "Services, nested endpoint branches, and connected projects on one pan-and-zoom canvas with relation filters, mini-map navigation, and double-click editing.",
+              "Trace live downstream request hops step-by-step on the canvas with cumulative sync latency, mini-map navigation, tag filters, and Presentation Mode (F).",
           },
           {
             icon: ShieldAlert,
             accent: "from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
-            title: "Health Audit, Coverage & Breaking Simulator",
+            title: "Health Audit, Quick-Fix & Breaking Simulator",
             description:
-              "Automated 0–100 score, project/docs coverage analytics, auth posture breakdown, and ready-to-paste Markdown migration checklists.",
+              "Automated 0–100 score, coverage & auth posture analytics, one-click Fix/Edit on audit findings, and copyable Markdown migration checklists.",
           },
           {
             icon: GitCompareArrows,
@@ -168,23 +170,23 @@ export function LandingPage() {
           {
             icon: FileCode2,
             accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
-            title: "Drag-and-Drop Multi-Format Importers",
+            title: "Drag-and-Drop Importers, Tags & JSON Formatter",
             description:
-              "Drop OpenAPI 3.0/3.1 (JSON/YAML), Swagger 2.0, Postman v2.1, GraphQL SDL, or cURL files directly into Studio to generate interactive trees.",
+              "Drop OpenAPI 3.0/3.1 (JSON/YAML), Swagger 2.0, Postman v2.1, GraphQL SDL, or cURL files. Slice trees with endpoint tags and validate JSON payloads live.",
           },
           {
             icon: ImageDown,
             accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
-            title: "Code Snippets, TS Types & SVG Export",
+            title: "Code Snippets, OpenAPI YAML & 2x PNG Export",
             description:
-              "Copy shell-safe cURL, Fetch TS, Axios, and Python snippets per route. Export TypeScript SDK types, dark/light SVG diagrams, OpenAPI 3.1, Mermaid, and Markdown.",
+              "Copy shell-safe cURL, Fetch TS, Axios, and Python snippets per route. Export TypeScript SDK types, OpenAPI 3.1 JSON/YAML, SVG, 2x Retina PNG, Mermaid, and Markdown.",
           },
           {
             icon: ShieldCheck,
             accent: "from-violet-500/15 to-fuchsia-500/10 text-violet-600 dark:text-violet-400",
             title: "Security-Hardened & Apache-2.0",
             description:
-              "Zero-backend local-first architecture with strict CSP headers, URL/hex/XML sanitization, ⌘K command palette, Undo/Redo history, and Apache-2.0 licensing.",
+              "Zero-backend local-first architecture with strict CSP headers, safe filename/URL/hex/XML sanitization, live hash sharing, ⌘K palette, and Apache-2.0 licensing.",
           },
         ];
 

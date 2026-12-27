@@ -17,6 +17,7 @@ interface BranchListViewProps {
   filters: CanvasFilters;
   selection: SelectionTarget;
   onSelect: (target: SelectionTarget) => void;
+  onSelectTag?: (tag: string) => void;
 }
 
 export function BranchListView({
@@ -24,6 +25,7 @@ export function BranchListView({
   filters,
   selection,
   onSelect,
+  onSelectTag,
 }: BranchListViewProps) {
   const { t } = useApp();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -197,6 +199,31 @@ export function BranchListView({
                                 status={ep.status}
                                 label={t.enums.status[ep.status]}
                               />
+                            )}
+                            {ep.tags && ep.tags.length > 0 && (
+                              <span className="flex flex-wrap items-center gap-1">
+                                {ep.tags.slice(0, 3).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(ev) => {
+                                      ev.stopPropagation();
+                                      onSelectTag?.(tag);
+                                    }}
+                                    onKeyDown={(ev) => {
+                                      if (ev.key === "Enter" || ev.key === " ") {
+                                        ev.preventDefault();
+                                        ev.stopPropagation();
+                                        onSelectTag?.(tag);
+                                      }
+                                    }}
+                                    className="rounded-full bg-sky-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </span>
                             )}
                           </div>
                           {ep.summary && (

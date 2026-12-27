@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  collectUniqueTags,
   computeImpactAnalysis,
   computeTreeLayout,
   exportApiTreeToMermaid,
+  filterEndpoints,
   validateApiTreeDocument,
 } from "../src/lib/graph.ts";
+import { sanitizeDownloadFilename } from "../src/lib/download.ts";
 import {
   computeApiCoverageMetrics,
   computeCallChainTrace,
@@ -15,6 +18,7 @@ import {
 import {
   exportApiTreeToMarkdown,
   exportApiTreeToOpenApi,
+  exportApiTreeToOpenApiYaml,
   exportApiTreeToSvg,
 } from "../src/lib/exporters.ts";
 import { compareApiTrees, exportDiffToMarkdown } from "../src/lib/diff.ts";
@@ -525,4 +529,51 @@ type Mutation {
   assert.equal(doc.endpoints.length, 2);
 
   assert.throws(() => parseStructuredSpecText("a".repeat(2_000_005)));
+});
+
+test("filterEndpoints filters case-insensitively by tag and collectUniqueTags deduplicates", () => {
+  const doc: ApiTreeDocument = {
+    id: "tag-test",
+    name: "Tag Test",
+    version: "1.0.0",
+    description: "",
+    updatedAt: "2026-12-27",
+    services: [{ id: "s1", name: "Core", baseUrl: "https://api.test", description: "", color: "#0ea5e9" }],
+    endpoints: [
+      { id: "e1", serviceId: "s1", method: "GET", path: "/a", name: "A", summary: "", status: "active", auth: "bearer", tags: ["PCI", "critical"] },
+      { id: "e2", serviceId: "s1", method: "POST", path: "/b", name: "B", summary: "", status: "active", auth: "bearer", tags: ["pci", "public"] },
+      { id: "e3", serviceId: "s1", method: "GET", path: "/c", name: "C", summary: "", status: "active", auth: "none" },
+    ],
+    edges: [],
+    projects: [],
+  };
+  const tags = collectUniqueTags(doc);
+  assert.deepEqual(tags, ["critical", "PCI", "public"]);
+
+  const filtered = filterEndpoints(doc, { tag: "pci" });
+  assert.equal(filtered.length, 2);
+
+  const combined = filterEndpoints(doc, { tag: "CRITICAL", search: "/a" });
+  assert.equal(combined.length, 1);
+  assert.equal(combined[0].id, "e1");
+});
+
+test("exportApiTreeToOpenApiYaml round-trips cleanly via parseStructuredSpecText", () => {
+  const yamlOut = exportApiTreeToOpenApiYaml(ACME_COMMERCE_PRESET);
+  assert.ok(yamlOut.includes("openapi: 3.1.0"));
+  assert.ok(yamlOut.includes("paths:"));
+
+  const parsed = parseStructuredSpecText(yamlOut);
+  assert.equal(isOpenApiSpec(parsed), true);
+  const roundTripped = parseOpenApiToApiTree(parsed);
+  assert.equal(roundTripped.name, ACME_COMMERCE_PRESET.name);
+  assert.ok(roundTripped.endpoints.length >= 10);
+});
+
+test("sanitizeDownloadFilename strips path traversal, slashes, and control characters", () => {
+  assert.equal(sanitizeDownloadFilename("../../etc/passwd"), "etc-passwd");
+  assert.equal(sanitizeDownloadFilename("apitree:my/diagram?.png"), "apitree-my-diagram-.png");
+  assert.equal(sanitizeDownloadFilename("bad\u0000name\n.svg"), "badname.svg");
+  assert.equal(sanitizeDownloadFilename("///..."), "apitree-export");
+  assert.equal(sanitizeDownloadFilename("clean-name_v0.9.yaml"), "clean-name_v0.9.yaml");
 });

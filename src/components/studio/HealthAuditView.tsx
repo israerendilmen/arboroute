@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Copy,
   Info,
+  Pencil,
   ShieldAlert,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/audit";
 import { computeImpactAnalysis } from "@/lib/graph";
 import type {
+  ApiEndpoint,
   ApiTreeDocument,
   AuditSeverity,
   SelectionTarget,
@@ -28,6 +30,7 @@ import type {
 interface HealthAuditViewProps {
   document: ApiTreeDocument;
   onInspect: (target: SelectionTarget) => void;
+  onEditEndpoint?: (ep: ApiEndpoint) => void;
 }
 
 const SEVERITY_META: Record<
@@ -61,6 +64,7 @@ const SEVERITY_META: Record<
 export function HealthAuditView({
   document: doc,
   onInspect,
+  onEditEndpoint,
 }: HealthAuditViewProps) {
   const { t } = useApp();
   const [severityFilter, setSeverityFilter] = useState<AuditSeverity | "all">(
@@ -337,14 +341,34 @@ export function HealthAuditView({
                           </p>
                         </div>
                         {finding.primaryTarget && (
-                          <button
-                            type="button"
-                            onClick={() => onInspect(finding.primaryTarget)}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-500/40 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-sky-400"
-                          >
-                            {t.studio.audit.inspectNode}
-                            <ArrowRight className="h-3 w-3" />
-                          </button>
+                          <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+                            {onEditEndpoint &&
+                              finding.primaryTarget.kind === "endpoint" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const ep = doc.endpoints.find(
+                                      (e) =>
+                                        e.id ===
+                                        (finding.primaryTarget as { kind: "endpoint"; id: string }).id
+                                    );
+                                    if (ep) onEditEndpoint(ep);
+                                  }}
+                                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  {t.studio.audit.fixNode}
+                                </button>
+                              )}
+                            <button
+                              type="button"
+                              onClick={() => onInspect(finding.primaryTarget)}
+                              className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-500/40 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-sky-400"
+                            >
+                              {t.studio.audit.inspectNode}
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>

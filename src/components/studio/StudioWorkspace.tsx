@@ -13,6 +13,8 @@ import {
   Grid3X3,
   Keyboard,
   ListTree,
+  Maximize2,
+  Minimize2,
   Moon,
   Plus,
   Pencil,
@@ -29,11 +31,26 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { Logo } from "@/components/ui/Logo";
-import { ApiTreeCanvas } from "@/components/graph/ApiTreeCanvas";
+import {
+  ApiTreeCanvas,
+  type ActiveFlowHop,
+} from "@/components/graph/ApiTreeCanvas";
 import { PRESET_DOCUMENTS } from "@/data/presets";
-import { runArchitectureAudit } from "@/lib/audit";
+import {
+  computeCallChainTrace,
+  runArchitectureAudit,
+} from "@/lib/audit";
+import {
+  downloadBlobFile,
+  downloadTextFile,
+  exportSvgToPngBlob,
+} from "@/lib/download";
 import { exportApiTreeToSvg } from "@/lib/exporters";
-import { slugify, validateApiTreeDocument } from "@/lib/graph";
+import {
+  collectUniqueTags,
+  slugify,
+  validateApiTreeDocument,
+} from "@/lib/graph";
 import {
   isCurlInput,
   isGraphQlSdl,
@@ -120,6 +137,10 @@ export function StudioWorkspace() {
   const [filterServiceId, setFilterServiceId] = useState<string>("");
   const [filterProjectId, setFilterProjectId] = useState<string>("");
   const [filterMethod, setFilterMethod] = useState<string>("");
+  const [filterTag, setFilterTag] = useState<string>("");
+  const [presentationMode, setPresentationMode] = useState(false);
+  const [flowHopIndex, setFlowHopIndex] = useState<number | null>(null);
+  const [flowPlaying, setFlowPlaying] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [modalRequest, setModalRequest] = useState<ModalRequest | null>(null);
   const [ioModalOpen, setIoModalOpen] = useState(false);
@@ -267,29 +288,148 @@ export function StudioWorkspace() {
     };
   }, []);
 
-  // Persist current doc into savedWorkspaces + localStorage
+  // Listen for live #tree=... hash changes
+  useEffect(() => {
+    const onHashChange = async () => {
+      const hash = window.location.hash;
+      if (!hash || !hash.includes("tree=")) return;
+      try {
+        const shared = await decodeTreeFromHash(hash);
+        if (shared) {
+          setPast([]);
+          setFuture([]);
+          setDoc(shared);
+          setSelection(
+            shared.endpoints[0]
+              ? { kind: "endpoint", id: shared.endpoints[0].id }
+              : null
+          );
+          showToast(t.studio.toast.sharedLoaded);
+        }
+      } catch {
+        // ignore invalid hash
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [showToast, t.studio.toast.sharedLoaded]);
+
+  // Persist current doc into savedWorkspaces + localStorage (cap custom workspaces at 25)
   useEffect(() => {
     if (!hydrated) return;
     setSavedWorkspaces((prev) => {
-      const next = { ...prev, [doc.id]: doc };
+      const presetIds = new Set(PRESET_DOCUMENTS.map((p) => p.id));
+      const merged: Record<string, ApiTreeDocument> = {
+        ...prev,
+        [doc.id]: doc,
+      };
+      const customEntries = Object.entries(merged).filter(
+        ([id]) => !presetIds.has(id)
+      );
+      let capped = merged;
+      if (customEntries.length > 25) {
+        capped = {};
+        for (const [id, ws] of Object.entries(merged)) {
+          if (presetIds.has(id)) capped[id] = ws;
+        }
+        customEntries.sort((a, b) => {
+          if (a[0] === doc.id) return 1;
+          if (b[0] === doc.id) return -1;
+          return a[1].updatedAt.localeCompare(b[1].updatedAt);
+        });
+        for (const [id, ws] of customEntries.slice(-25)) {
+          capped[id] = ws;
+        }
+      }
       try {
-        window.localStorage.setItem(WORKSPACES_KEY, JSON.stringify(next));
+        window.localStorage.setItem(WORKSPACES_KEY, JSON.stringify(capped));
         window.localStorage.setItem(ACTIVE_WS_KEY, doc.id);
       } catch {
         // ignore quota errors
       }
-      return next;
+      return capped;
     });
   }, [doc, hydrated]);
 
+  // Reset flow stepper whenever selected node or workspace changes
+  const selectedEndpointId =
+    selection?.kind === "endpoint" ? selection.id : null;
+  useEffect(() => {
+    setFlowHopIndex(null);
+    setFlowPlaying(false);
+  }, [selectedEndpointId, doc.id]);
+
+  const activeTrace = useMemo(
+    () =>
+      selectedEndpointId
+        ? computeCallChainTrace(doc, selectedEndpointId)
+        : null,
+    [doc, selectedEndpointId]
+  );
+
+  // Auto-advance flow stepper while playing
+  useEffect(() => {
+    if (!flowPlaying || flowHopIndex === null || !activeTrace) return;
+    if (activeTrace.hops.length === 0) {
+      setFlowPlaying(false);
+      setFlowHopIndex(null);
+      return;
+    }
+    if (flowHopIndex >= activeTrace.hops.length - 1) {
+      setFlowPlaying(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setFlowHopIndex((idx) =>
+        idx === null
+          ? null
+          : Math.min(idx + 1, activeTrace.hops.length - 1)
+      );
+    }, 1300);
+    return () => clearTimeout(timer);
+  }, [activeTrace, flowHopIndex, flowPlaying]);
+
+  const activeFlowHop: ActiveFlowHop | null = useMemo(() => {
+    if (
+      flowHopIndex === null ||
+      !activeTrace ||
+      activeTrace.hops.length === 0
+    ) {
+      return null;
+    }
+    const idx = Math.max(0, Math.min(flowHopIndex, activeTrace.hops.length - 1));
+    const hop = activeTrace.hops[idx];
+    let cumulativeSyncMs = activeTrace.rootLatencyMs;
+    for (let i = 0; i <= idx; i += 1) {
+      if (!activeTrace.hops[i].async) {
+        cumulativeSyncMs += activeTrace.hops[i].latencyMs;
+      }
+    }
+    return {
+      edgeId: hop.edgeId,
+      fromId: hop.fromEndpoint.id,
+      toId: hop.toEndpoint.id,
+      stepIndex: idx,
+      totalSteps: activeTrace.hops.length,
+      relationLabel: hop.label || t.enums.relation[hop.relation],
+      fromPath: `${hop.fromEndpoint.method} ${hop.fromEndpoint.path}`,
+      toPath: `${hop.toEndpoint.method} ${hop.toEndpoint.path}`,
+      cumulativeSyncMs,
+      async: hop.async,
+    };
+  }, [activeTrace, flowHopIndex, t.enums.relation]);
+
   // Global keyboard shortcuts
   useEffect(() => {
+    const anyModalOpen =
+      Boolean(modalRequest) || ioModalOpen || paletteOpen || shortcutsOpen || Boolean(confirmState);
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const typing =
         target?.tagName === "INPUT" ||
         target?.tagName === "TEXTAREA" ||
-        target?.tagName === "SELECT";
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -304,18 +444,49 @@ export function StudioWorkspace() {
       } else if (e.key === "/" && !typing) {
         e.preventDefault();
         searchInputRef.current?.focus();
+      } else if (
+        e.key.toLowerCase() === "f" &&
+        !typing &&
+        !anyModalOpen &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        setPresentationMode((v) => !v);
       } else if (e.key === "?" && !typing) {
         e.preventDefault();
         setShortcutsOpen((v) => !v);
       } else if (e.key === "Escape") {
-        setAddMenuOpen(false);
-        setRenaming(false);
-        setConfirmState(null);
+        if (addMenuOpen || renaming || confirmState) {
+          setAddMenuOpen(false);
+          setRenaming(false);
+          setConfirmState(null);
+        } else if (presentationMode && !anyModalOpen) {
+          setPresentationMode(false);
+        } else if (flowHopIndex !== null && !anyModalOpen) {
+          setFlowHopIndex(null);
+          setFlowPlaying(false);
+        } else if (!anyModalOpen) {
+          setSelection(null);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleRedo, handleUndo]);
+  }, [
+    addMenuOpen,
+    confirmState,
+    flowHopIndex,
+    handleRedo,
+    handleUndo,
+    ioModalOpen,
+    modalRequest,
+    paletteOpen,
+    presentationMode,
+    renaming,
+    shortcutsOpen,
+  ]);
 
   useEffect(() => {
     if (!addMenuOpen) return;
@@ -331,19 +502,34 @@ export function StudioWorkspace() {
     return () => window.removeEventListener("mousedown", onDown);
   }, [addMenuOpen]);
 
+  const allTags = useMemo(() => collectUniqueTags(doc), [doc]);
+
   const filters: CanvasFilters = useMemo(
     () => ({
       search,
       serviceId: filterServiceId || null,
       projectId: filterProjectId || null,
       methods: filterMethod ? [filterMethod as HttpMethod] : undefined,
+      tag: filterTag || null,
     }),
-    [search, filterServiceId, filterProjectId, filterMethod]
+    [search, filterServiceId, filterProjectId, filterMethod, filterTag]
   );
 
   const hasFilters = Boolean(
-    search.trim() || filterServiceId || filterProjectId || filterMethod
+    search.trim() ||
+      filterServiceId ||
+      filterProjectId ||
+      filterMethod ||
+      filterTag
   );
+
+  const clearAllFilters = useCallback(() => {
+    setSearch("");
+    setFilterServiceId("");
+    setFilterProjectId("");
+    setFilterMethod("");
+    setFilterTag("");
+  }, []);
 
   const deprecatedCount = useMemo(
     () => doc.endpoints.filter((e) => e.status === "deprecated").length,
@@ -483,14 +669,19 @@ export function StudioWorkspace() {
 
   const handleDownloadSvg = () => {
     const svg = exportApiTreeToSvg(doc, theme);
-    const blob = new Blob([svg], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `apitree-${slugify(doc.name)}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(svg, `apitree-${slugify(doc.name)}.svg`, "image/svg+xml");
     showToast(t.studio.toast.svgDownloaded);
+  };
+
+  const handleDownloadPng = async () => {
+    try {
+      const svg = exportApiTreeToSvg(doc, theme);
+      const blob = await exportSvgToPngBlob(svg, 2);
+      downloadBlobFile(blob, `apitree-${slugify(doc.name)}.png`);
+      showToast(t.studio.toast.pngDownloaded);
+    } catch {
+      // ignore rasterization error
+    }
   };
 
   // CRUD handlers (all push onto undo/redo history via commitDoc)
@@ -628,10 +819,7 @@ export function StudioWorkspace() {
 
   const handleImport = (imported: ApiTreeDocument) => {
     commitDoc(() => imported);
-    setFilterServiceId("");
-    setFilterProjectId("");
-    setFilterMethod("");
-    setSearch("");
+    clearAllFilters();
     setSelection(
       imported.endpoints[0]
         ? { kind: "endpoint", id: imported.endpoints[0].id }
@@ -700,6 +888,7 @@ export function StudioWorkspace() {
       className="relative flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#070b14] dark:text-slate-100"
     >
       {/* Top Bar */}
+      {!presentationMode && (
       <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 dark:border-slate-800 dark:bg-[#0b1120]">
         <div className="flex min-w-0 items-center gap-2">
           <Link href="/" className="shrink-0">
@@ -941,6 +1130,16 @@ export function StudioWorkspace() {
 
           <button
             type="button"
+            onClick={() => setPresentationMode(true)}
+            title={`${t.studio.presentation.enter} (F)`}
+            aria-label={t.studio.presentation.enter}
+            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 sm:flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShortcutsOpen(true)}
             title={t.studio.shortcuts.title}
             aria-label={t.studio.shortcuts.title}
@@ -952,7 +1151,8 @@ export function StudioWorkspace() {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label="Toggle theme"
+            aria-label={t.studio.palette.toggleTheme}
+            title={t.studio.palette.toggleTheme}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {theme === "dark" ? (
@@ -963,8 +1163,31 @@ export function StudioWorkspace() {
           </button>
         </div>
       </header>
+      )}
+
+      {/* Presentation Mode Exit Pill */}
+      {presentationMode && (
+        <div className="fixed top-3 left-3 z-40 flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-semibold shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <span className="max-w-[180px] truncate text-slate-900 dark:text-white">
+            {doc.name}
+          </span>
+          <span className="hidden rounded bg-sky-500/12 px-1.5 py-0.5 font-mono text-[10px] text-sky-700 sm:inline dark:text-sky-300">
+            {t.studio.presentation.badge}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPresentationMode(false)}
+            className="ml-1 inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-slate-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+          >
+            <Minimize2 className="h-3 w-3" />
+            {t.studio.presentation.exit}
+          </button>
+        </div>
+      )}
 
       {/* Filter & Stats Strip */}
+      {!presentationMode && (
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-2 text-xs sm:px-4 dark:border-slate-800/80 dark:bg-[#090f1d]">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <div className="relative min-w-[180px] max-w-[260px] flex-1">
@@ -1028,15 +1251,26 @@ export function StudioWorkspace() {
             )}
           </select>
 
+          {allTags.length > 0 && (
+            <select
+              aria-label={t.studio.filters.allTags}
+              value={filterTag}
+              onChange={(e) => setFilterTag(e.target.value)}
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2 font-mono text-xs text-slate-700 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <option value="">{t.studio.filters.allTags}</option>
+              {allTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  #{tag}
+                </option>
+              ))}
+            </select>
+          )}
+
           {hasFilters && (
             <button
               type="button"
-              onClick={() => {
-                setSearch("");
-                setFilterServiceId("");
-                setFilterProjectId("");
-                setFilterMethod("");
-              }}
+              onClick={clearAllFilters}
               className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-sky-600 hover:bg-sky-500/10 dark:text-sky-400"
             >
               <X className="h-3.5 w-3.5" />
@@ -1077,6 +1311,7 @@ export function StudioWorkspace() {
           )}
         </div>
       </div>
+      )}
 
       {/* Main Split Workspace */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -1087,6 +1322,45 @@ export function StudioWorkspace() {
               filters={filters}
               selection={selection}
               onSelect={setSelection}
+              activeFlowHop={activeFlowHop}
+              flowControls={
+                activeTrace && activeTrace.hops.length > 0 && flowHopIndex !== null
+                  ? {
+                      playing: flowPlaying,
+                      onPrev: () => {
+                        setFlowPlaying(false);
+                        setFlowHopIndex((idx) => Math.max(0, (idx ?? 0) - 1));
+                      },
+                      onNext: () => {
+                        setFlowPlaying(false);
+                        setFlowHopIndex((idx) =>
+                          Math.min(activeTrace.hops.length - 1, (idx ?? 0) + 1)
+                        );
+                      },
+                      onTogglePlay: () => {
+                        if (
+                          !flowPlaying &&
+                          flowHopIndex >= activeTrace.hops.length - 1
+                        ) {
+                          setFlowHopIndex(0);
+                          setFlowPlaying(true);
+                        } else {
+                          setFlowPlaying((p) => !p);
+                        }
+                      },
+                      onStop: () => {
+                        setFlowPlaying(false);
+                        setFlowHopIndex(null);
+                      },
+                    }
+                  : null
+              }
+              hasActiveFilters={hasFilters}
+              onClearFilters={clearAllFilters}
+              onQuickAddService={() => setModalRequest({ kind: "service" })}
+              onOpenImport={() => setIoModalOpen(true)}
+              onSvgDownloaded={() => showToast(t.studio.toast.svgDownloaded)}
+              onPngDownloaded={() => showToast(t.studio.toast.pngDownloaded)}
               onEditNode={(target) => {
                 if (!target) return;
                 if (target.kind === "service") {
@@ -1109,6 +1383,7 @@ export function StudioWorkspace() {
               filters={filters}
               selection={selection}
               onSelect={setSelection}
+              onSelectTag={(tag) => setFilterTag(tag)}
             />
           )}
           {viewMode === "matrix" && (
@@ -1126,6 +1401,9 @@ export function StudioWorkspace() {
               onInspect={(target) => {
                 setSelection(target);
               }}
+              onEditEndpoint={(ep) =>
+                setModalRequest({ kind: "endpoint", editing: ep })
+              }
             />
           )}
           {viewMode === "diff" && (
@@ -1140,6 +1418,7 @@ export function StudioWorkspace() {
         </main>
 
         {/* Right Inspector Drawer */}
+        {!presentationMode && (
         <div
           className={`shrink-0 border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1120] ${
             selection
@@ -1169,8 +1448,18 @@ export function StudioWorkspace() {
             }
             onDeleteEdge={handleDeleteEdge}
             onToggleProjectEndpoint={handleToggleProjectEndpoint}
+            onSelectTag={(tag) => setFilterTag(tag)}
+            onStartFlowTrace={(epId) => {
+              setSelection({ kind: "endpoint", id: epId });
+              setViewMode("graph");
+              setTimeout(() => {
+                setFlowHopIndex(0);
+                setFlowPlaying(true);
+              }, 30);
+            }}
           />
         </div>
+        )}
       </div>
 
       <CommandPalette
@@ -1187,6 +1476,8 @@ export function StudioWorkspace() {
         onShare={() => void handleShareLink()}
         onDuplicateWorkspace={handleDuplicateWorkspace}
         onDownloadSvg={handleDownloadSvg}
+        onDownloadPng={() => void handleDownloadPng()}
+        onTogglePresentation={() => setPresentationMode((v) => !v)}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onSwitchWorkspace={handleWorkspaceChange}

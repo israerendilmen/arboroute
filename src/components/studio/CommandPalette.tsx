@@ -10,6 +10,7 @@ import {
   CopyPlus,
   Languages,
   ListTree,
+  Maximize2,
   Moon,
   Plus,
   Redo2,
@@ -55,6 +56,8 @@ interface CommandPaletteProps {
   onShare: () => void;
   onDuplicateWorkspace?: () => void;
   onDownloadSvg?: () => void;
+  onDownloadPng?: () => void;
+  onTogglePresentation?: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onSwitchWorkspace: (id: string) => void;
@@ -74,6 +77,8 @@ export function CommandPalette({
   onShare,
   onDuplicateWorkspace,
   onDownloadSvg,
+  onDownloadPng,
+  onTogglePresentation,
   onUndo,
   onRedo,
   onSwitchWorkspace,
@@ -176,6 +181,28 @@ export function CommandPalette({
               label: t.studio.canvas.downloadSvg,
               icon: <ImageDown className="h-3.5 w-3.5" />,
               onRun: onDownloadSvg,
+            },
+          ]
+        : []),
+      ...(onDownloadPng
+        ? [
+            {
+              id: "act-dl-png",
+              group: "actions" as const,
+              label: t.studio.palette.downloadPng,
+              icon: <ImageDown className="h-3.5 w-3.5" />,
+              onRun: onDownloadPng,
+            },
+          ]
+        : []),
+      ...(onTogglePresentation
+        ? [
+            {
+              id: "act-presentation",
+              group: "actions" as const,
+              label: t.studio.palette.togglePresentation,
+              icon: <Maximize2 className="h-3.5 w-3.5" />,
+              onRun: onTogglePresentation,
             },
           ]
         : []),
@@ -292,6 +319,8 @@ export function CommandPalette({
     onSwitchWorkspace,
     onDuplicateWorkspace,
     onDownloadSvg,
+    onDownloadPng,
+    onTogglePresentation,
     onUndo,
     setLocale,
     t,

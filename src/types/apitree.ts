@@ -209,6 +209,7 @@ export interface CanvasFilters {
   statuses?: EndpointStatus[];
   serviceId?: string | null;
   projectId?: string | null;
+  tag?: string | null;
 }
 
 export interface LayoutNode<T> {

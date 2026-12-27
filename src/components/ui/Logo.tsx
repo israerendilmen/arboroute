@@ -43,7 +43,7 @@ export function Logo({
           </span>
           {showBadge && (
             <span className="rounded-full border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-600 dark:text-sky-300">
-              v0.7
+              v0.9
             </span>
           )}
         </span>

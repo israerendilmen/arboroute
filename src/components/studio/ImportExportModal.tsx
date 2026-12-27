@@ -14,8 +14,14 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import {
+  downloadBlobFile,
+  downloadTextFile,
+  exportSvgToPngBlob,
+} from "@/lib/download";
+import {
   exportApiTreeToMarkdown,
   exportApiTreeToOpenApi,
+  exportApiTreeToOpenApiYaml,
   exportApiTreeToSvg,
 } from "@/lib/exporters";
 import {
@@ -61,6 +67,9 @@ export function ImportExportModal({
   const [rawInput, setRawInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [svgTheme, setSvgTheme] = useState<"dark" | "light">(theme);
+  const [openApiFormat, setOpenApiFormat] = useState<"json" | "yaml">("json");
+  const [pngBusy, setPngBusy] = useState(false);
+  const [pngError, setPngError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{
     kind: DetectedKind;
     doc: ApiTreeDocument;
@@ -78,6 +87,7 @@ export function ImportExportModal({
 
   const jsonExport = useMemo(() => JSON.stringify(doc, null, 2), [doc]);
   const openApiExport = useMemo(() => exportApiTreeToOpenApi(doc), [doc]);
+  const openApiYamlExport = useMemo(() => exportApiTreeToOpenApiYaml(doc), [doc]);
   const svgExport = useMemo(() => exportApiTreeToSvg(doc, svgTheme), [doc, svgTheme]);
   const tsTypesExport = useMemo(() => generateTypeScriptTypes(doc), [doc]);
   const mermaidExport = useMemo(() => exportApiTreeToMermaid(doc), [doc]);
@@ -178,13 +188,22 @@ export function ImportExportModal({
     filename: string,
     mime = "application/json"
   ) => {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(content, filename, mime);
+  };
+
+  const handleDownloadPng = async () => {
+    setPngBusy(true);
+    setPngError(null);
+    try {
+      const pngBlob = await exportSvgToPngBlob(svgExport, 2);
+      downloadBlobFile(pngBlob, `apitree-${slug}.png`);
+    } catch (err) {
+      setPngError(
+        err instanceof Error ? err.message : "Could not render PNG image."
+      );
+    } finally {
+      setPngBusy(false);
+    }
   };
 
   const detectedLabel = (kind: DetectedKind) => {
@@ -335,10 +354,10 @@ export function ImportExportModal({
                       {detectedLabel(preview.kind)}: {preview.doc.name}
                     </div>
                     <div className="mt-0.5 font-mono text-[11px] text-emerald-800/80 dark:text-emerald-200/80">
-                      {preview.doc.services.length} services ·{" "}
-                      {preview.doc.endpoints.length} endpoints ·{" "}
-                      {preview.doc.edges.length} links ·{" "}
-                      {preview.doc.projects.length} projects
+                      {preview.doc.services.length} {t.studio.io.summaryServices} ·{" "}
+                      {preview.doc.endpoints.length} {t.studio.io.summaryEndpoints} ·{" "}
+                      {preview.doc.edges.length} {t.studio.io.summaryLinks} ·{" "}
+                      {preview.doc.projects.length} {t.studio.io.summaryProjects}
                     </div>
                   </div>
                   <button
@@ -401,32 +420,68 @@ export function ImportExportModal({
 
           {tab === "openapi" && (
             <div className="space-y-3">
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleCopy("openapi", openApiExport)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  {copiedKey === "openapi" ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  {copiedKey === "openapi" ? t.studio.io.copied : t.studio.io.copyCode}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleDownload(openApiExport, `${slug}.openapi.json`)
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  {t.studio.io.downloadOpenApi}
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-900">
+                  {(
+                    [
+                      ["json", t.studio.io.jsonFormat],
+                      ["yaml", t.studio.io.yamlFormat],
+                    ] as const
+                  ).map(([fmt, lbl]) => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      onClick={() => setOpenApiFormat(fmt)}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                        openApiFormat === fmt
+                          ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        "openapi",
+                        openApiFormat === "yaml" ? openApiYamlExport : openApiExport
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    {copiedKey === "openapi" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedKey === "openapi" ? t.studio.io.copied : t.studio.io.copyCode}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openApiFormat === "yaml"
+                        ? handleDownload(
+                            openApiYamlExport,
+                            `${slug}.openapi.yaml`,
+                            "text/yaml"
+                          )
+                        : handleDownload(openApiExport, `${slug}.openapi.json`)
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {openApiFormat === "yaml"
+                      ? t.studio.io.downloadOpenApiYaml
+                      : t.studio.io.downloadOpenApi}
+                  </button>
+                </div>
               </div>
               <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-violet-300 dark:border-slate-800">
-                {openApiExport}
+                {openApiFormat === "yaml" ? openApiYamlExport : openApiExport}
               </pre>
             </div>
           )}
@@ -450,7 +505,7 @@ export function ImportExportModal({
                     </button>
                   ))}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => handleCopy("svg", svgExport)}
@@ -472,13 +527,27 @@ export function ImportExportModal({
                         "image/svg+xml"
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/10 px-3 py-1.5 font-semibold text-sky-700 hover:bg-sky-500/15 dark:text-sky-300"
                   >
                     <Download className="h-3.5 w-3.5" />
                     {t.studio.io.downloadSvg}
                   </button>
+                  <button
+                    type="button"
+                    disabled={pngBusy}
+                    onClick={() => void handleDownloadPng()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {pngBusy ? "..." : t.studio.io.downloadPng}
+                  </button>
                 </div>
               </div>
+              {pngError && (
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-rose-700 dark:text-rose-300">
+                  {pngError}
+                </div>
+              )}
               <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[10.5px] leading-relaxed text-cyan-300 dark:border-slate-800">
                 {svgExport}
               </pre>

@@ -30,6 +30,8 @@ export function ShortcutsModal({
     { keys: ["⌘Z", "Ctrl+Z"], label: t.studio.shortcuts.undo },
     { keys: ["⌘⇧Z", "Ctrl+Y"], label: t.studio.shortcuts.redo },
     { keys: ["2× Click"], label: t.studio.shortcuts.editNode },
+    { keys: ["F"], label: t.studio.shortcuts.togglePresentation },
+    { keys: ["+", "-", "0"], label: t.studio.shortcuts.canvasZoom },
     { keys: ["?"], label: t.studio.shortcuts.openShortcuts },
     { keys: ["Esc"], label: t.studio.shortcuts.closeModal },
   ];

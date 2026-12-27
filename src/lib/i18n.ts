@@ -65,7 +65,27 @@ export interface Dictionary {
       allServices: string;
       allProjects: string;
       allMethods: string;
+      allTags: string;
       clear: string;
+    };
+    presentation: {
+      enter: string;
+      exit: string;
+      badge: string;
+    };
+    flow: {
+      title: string;
+      step: string;
+      of: string;
+      start: string;
+      stop: string;
+      play: string;
+      pause: string;
+      prev: string;
+      next: string;
+      syncAccum: string;
+      asyncHop: string;
+      stepOnCanvas: string;
     };
     add: string;
     addService: string;
@@ -94,6 +114,11 @@ export interface Dictionary {
       minimapJump: string;
       toggleMinimap: string;
       downloadSvg: string;
+      downloadPng: string;
+      endpointsCount: string;
+      deprecatedBadge: string;
+      addFirstService: string;
+      importSpec: string;
       dropFilePrompt: string;
     };
     tree: {
@@ -119,6 +144,7 @@ export interface Dictionary {
       healthyTitle: string;
       healthyBody: string;
       inspectNode: string;
+      fixNode: string;
       simulatorTitle: string;
       simulatorSubtitle: string;
       selectEndpoint: string;
@@ -168,6 +194,8 @@ export interface Dictionary {
       duplicated: string;
       workspaceDeleted: string;
       svgDownloaded: string;
+      pngDownloaded: string;
+      sharedLoaded: string;
       serviceCreated: string;
       serviceUpdated: string;
       serviceDeleted: string;
@@ -208,6 +236,8 @@ export interface Dictionary {
       undo: string;
       redo: string;
       editNode: string;
+      togglePresentation: string;
+      canvasZoom: string;
       openShortcuts: string;
       closeModal: string;
     };
@@ -222,6 +252,8 @@ export interface Dictionary {
       toggleTheme: string;
       switchLanguage: string;
       copyShareLink: string;
+      togglePresentation: string;
+      downloadPng: string;
     };
     inspector: {
       close: string;
@@ -233,6 +265,8 @@ export interface Dictionary {
       rateLimit: string;
       latency: string;
       owner: string;
+      tags: string;
+      viaCaller: string;
       baseUrl: string;
       environment: string;
       repo: string;
@@ -280,6 +314,12 @@ export interface Dictionary {
       latencyMs: string;
       summary: string;
       notes: string;
+      tags: string;
+      tagsPlaceholder: string;
+      formatJson: string;
+      validJson: string;
+      invalidJson: string;
+      duplicateEdgeError: string;
       requestExample: string;
       responseExample: string;
       fromEndpoint: string;
@@ -316,9 +356,17 @@ export interface Dictionary {
       fileTooLarge: string;
       downloadJson: string;
       downloadOpenApi: string;
+      downloadOpenApiYaml: string;
+      jsonFormat: string;
+      yamlFormat: string;
       downloadSvg: string;
+      downloadPng: string;
       downloadTypes: string;
       downloadMarkdown: string;
+      summaryServices: string;
+      summaryEndpoints: string;
+      summaryLinks: string;
+      summaryProjects: string;
       dark: string;
       light: string;
       copyCode: string;
@@ -433,7 +481,27 @@ export const dictionaries: Record<Locale, Dictionary> = {
         allServices: "All services",
         allProjects: "All projects",
         allMethods: "All methods",
+        allTags: "All tags",
         clear: "Clear filters",
+      },
+      presentation: {
+        enter: "Presentation mode",
+        exit: "Exit presentation",
+        badge: "Presentation",
+      },
+      flow: {
+        title: "Flow Trace",
+        step: "Step",
+        of: "of",
+        start: "Start trace",
+        stop: "Stop trace",
+        play: "Play",
+        pause: "Pause",
+        prev: "Previous hop",
+        next: "Next hop",
+        syncAccum: "sync cumulative",
+        asyncHop: "async",
+        stepOnCanvas: "Step Flow on Canvas",
       },
       add: "Add",
       addService: "New Service",
@@ -462,6 +530,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
         minimapJump: "Click to jump viewport",
         toggleMinimap: "Toggle mini-map",
         downloadSvg: "Download SVG diagram",
+        downloadPng: "Download PNG (2x)",
+        endpointsCount: "endpoints",
+        deprecatedBadge: "deprecated",
+        addFirstService: "Add Service",
+        importSpec: "Import Spec",
         dropFilePrompt: "Drop an OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL, or ApiTree JSON file to import",
       },
       tree: {
@@ -489,6 +562,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         healthyBody:
           "No governance or reliability issues were detected in this API tree.",
         inspectNode: "Inspect",
+        fixNode: "Fix / Edit",
         simulatorTitle: "Breaking-Change & Deprecation Simulator",
         simulatorSubtitle:
           "Select any endpoint to preview its blast radius and generate a ready-to-paste migration checklist.",
@@ -543,6 +617,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         duplicated: "Workspace duplicated",
         workspaceDeleted: "Workspace deleted",
         svgDownloaded: "SVG diagram downloaded",
+        pngDownloaded: "PNG (2x) diagram downloaded",
+        sharedLoaded: "Loaded shared snapshot",
         serviceCreated: "Service created",
         serviceUpdated: "Service updated",
         serviceDeleted: "Service deleted",
@@ -584,6 +660,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         undo: "Undo last edit",
         redo: "Redo edit",
         editNode: "Edit service, endpoint, or project",
+        togglePresentation: "Toggle presentation mode",
+        canvasZoom: "Zoom canvas / Fit view",
         openShortcuts: "Show keyboard shortcuts",
         closeModal: "Close active dialog or menu",
       },
@@ -598,6 +676,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         toggleTheme: "Toggle Light / Dark theme",
         switchLanguage: "Switch language (EN / TR)",
         copyShareLink: "Copy shareable URL",
+        togglePresentation: "Toggle Presentation Mode",
+        downloadPng: "Download PNG (2x)",
       },
       inspector: {
         close: "Close",
@@ -609,6 +689,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         rateLimit: "Rate limit",
         latency: "Avg latency",
         owner: "Owner",
+        tags: "Tags",
+        viaCaller: "via caller",
         baseUrl: "Base URL",
         environment: "Environment",
         repo: "Repository",
@@ -657,6 +739,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
         latencyMs: "Avg latency (ms)",
         summary: "Purpose / Summary",
         notes: "Implementation notes",
+        tags: "Tags (comma-separated)",
+        tagsPlaceholder: "critical, pci, public",
+        formatJson: "Format JSON",
+        validJson: "Valid JSON",
+        invalidJson: "Invalid JSON",
+        duplicateEdgeError: "This exact dependency already exists.",
         requestExample: "Request JSON example (optional)",
         responseExample: "Response JSON example (optional)",
         fromEndpoint: "Source endpoint",
@@ -673,7 +761,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         tabImport: "Import",
         tabJson: "ApiTree JSON",
         tabOpenApi: "OpenAPI 3.1",
-        tabSvg: "SVG Vector",
+        tabSvg: "SVG / PNG",
         tabTypes: "TS Types",
         tabMermaid: "Mermaid",
         tabMarkdown: "Markdown",
@@ -694,9 +782,17 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fileTooLarge: "File exceeds 2 MB limit.",
         downloadJson: "Download JSON",
         downloadOpenApi: "Download OpenAPI 3.1",
+        downloadOpenApiYaml: "Download OpenAPI YAML",
+        jsonFormat: "JSON",
+        yamlFormat: "YAML",
         downloadSvg: "Download SVG",
+        downloadPng: "Download PNG (2x)",
         downloadTypes: "Download .ts",
         downloadMarkdown: "Download Markdown",
+        summaryServices: "services",
+        summaryEndpoints: "endpoints",
+        summaryLinks: "links",
+        summaryProjects: "projects",
         dark: "Dark",
         light: "Light",
         copyCode: "Copy",
@@ -834,7 +930,27 @@ export const dictionaries: Record<Locale, Dictionary> = {
         allServices: "Tüm servisler",
         allProjects: "Tüm projeler",
         allMethods: "Tüm metotlar",
+        allTags: "Tüm etiketler",
         clear: "Filtreleri temizle",
+      },
+      presentation: {
+        enter: "Sunum modu",
+        exit: "Sunumdan çık",
+        badge: "Sunum",
+      },
+      flow: {
+        title: "Akış İzi",
+        step: "Adım",
+        of: "/",
+        start: "Akışı başlat",
+        stop: "Akışı durdur",
+        play: "Oynat",
+        pause: "Duraklat",
+        prev: "Önceki adım",
+        next: "Sonraki adım",
+        syncAccum: "senkron toplam",
+        asyncHop: "asenkron",
+        stepOnCanvas: "Akışı Tuvalde Adımla",
       },
       add: "Ekle",
       addService: "Yeni Servis",
@@ -863,6 +979,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
         minimapJump: "Görünümü taşımak için tıkla",
         toggleMinimap: "Mini-haritayı aç/kapat",
         downloadSvg: "SVG diyagramı indir",
+        downloadPng: "PNG (2x) indir",
+        endpointsCount: "uç",
+        deprecatedBadge: "kullanımdan kalktı",
+        addFirstService: "Servis Ekle",
+        importSpec: "Şema İçe Aktar",
         dropFilePrompt: "İçe aktarmak için OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL veya ApiTree JSON dosyası bırak",
       },
       tree: {
@@ -890,6 +1011,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         healthyBody:
           "Bu API ağacında yönetişim veya güvenilirlik sorunu tespit edilmedi.",
         inspectNode: "İncele",
+        fixNode: "Düzenle",
         simulatorTitle: "Kırıcı Değişiklik ve Geçiş Simülatörü",
         simulatorSubtitle:
           "Etki alanını görmek ve kopyalanabilir geçiş kontrol listesi üretmek için bir uç seç.",
@@ -944,6 +1066,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         duplicated: "Çalışma alanı çoğaltıldı",
         workspaceDeleted: "Çalışma alanı silindi",
         svgDownloaded: "SVG diyagramı indirildi",
+        pngDownloaded: "PNG (2x) diyagram indirildi",
+        sharedLoaded: "Paylaşılan şema yüklendi",
         serviceCreated: "Servis oluşturuldu",
         serviceUpdated: "Servis güncellendi",
         serviceDeleted: "Servis silindi",
@@ -985,6 +1109,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         undo: "Son işlemi geri al",
         redo: "İşlemi ileri al",
         editNode: "Servis, uç veya projeyi düzenle",
+        togglePresentation: "Sunum modunu aç/kapat",
+        canvasZoom: "Tuvali yakınlaştır / Sığdır",
         openShortcuts: "Klavye kısayollarını göster",
         closeModal: "Açık pencere veya menüyü kapat",
       },
@@ -999,6 +1125,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         toggleTheme: "Açık / Koyu temayı değiştir",
         switchLanguage: "Dili değiştir (EN / TR)",
         copyShareLink: "Paylaşılabilir bağlantıyı kopyala",
+        togglePresentation: "Sunum Modunu Aç/Kapat",
+        downloadPng: "PNG (2x) İndir",
       },
       inspector: {
         close: "Kapat",
@@ -1010,6 +1138,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         rateLimit: "Hız sınırı",
         latency: "Ort. gecikme",
         owner: "Sorumlu ekip",
+        tags: "Etiketler",
+        viaCaller: "çağıran üzerinden",
         baseUrl: "Temel URL",
         environment: "Ortam",
         repo: "Depo",
@@ -1058,6 +1188,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
         latencyMs: "Ort. gecikme (ms)",
         summary: "Amaç / Özet",
         notes: "Uygulama notları",
+        tags: "Etiketler (virgülle ayır)",
+        tagsPlaceholder: "kritik, odeme, genel",
+        formatJson: "JSON Biçimlendir",
+        validJson: "Geçerli JSON",
+        invalidJson: "Geçersiz JSON",
+        duplicateEdgeError: "Bu bağımlılık bağlantısı zaten mevcut.",
         requestExample: "İstek JSON örneği (opsiyonel)",
         responseExample: "Yanıt JSON örneği (opsiyonel)",
         fromEndpoint: "Kaynak uç",
@@ -1074,7 +1210,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         tabImport: "İçe Aktar",
         tabJson: "ApiTree JSON",
         tabOpenApi: "OpenAPI 3.1",
-        tabSvg: "SVG Vektör",
+        tabSvg: "SVG / PNG",
         tabTypes: "TS Tipleri",
         tabMermaid: "Mermaid",
         tabMarkdown: "Markdown",
@@ -1095,9 +1231,17 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fileTooLarge: "Dosya 2 MB sınırını aşıyor.",
         downloadJson: "JSON İndir",
         downloadOpenApi: "OpenAPI 3.1 İndir",
+        downloadOpenApiYaml: "OpenAPI YAML İndir",
+        jsonFormat: "JSON",
+        yamlFormat: "YAML",
         downloadSvg: "SVG İndir",
+        downloadPng: "PNG (2x) İndir",
         downloadTypes: ".ts İndir",
         downloadMarkdown: "Markdown İndir",
+        summaryServices: "servis",
+        summaryEndpoints: "uç",
+        summaryLinks: "bağlantı",
+        summaryProjects: "proje",
         dark: "Koyu",
         light: "Açık",
         copyCode: "Kopyala",
