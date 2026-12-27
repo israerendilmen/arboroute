@@ -7,21 +7,36 @@ import {
   Download,
   FileJson,
   Sparkles,
+  Terminal,
   Upload,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import {
+  exportApiTreeToOpenApi,
+  exportApiTreeToMarkdown,
+} from "@/lib/exporters";
 import {
   exportApiTreeToMermaid,
   slugify,
   validateApiTreeDocument,
 } from "@/lib/graph";
 import {
+  isCurlInput,
+  isPostmanCollection,
+  parseCurlCommandsToApiTree,
+  parsePostmanToApiTree,
+  SAMPLE_CURL_COMMANDS,
+} from "@/lib/importers";
+import {
   isOpenApiSpec,
   parseOpenApiToApiTree,
   SAMPLE_OPENAPI_SPEC,
 } from "@/lib/openapi";
 import type { ApiTreeDocument } from "@/types/apitree";
+
+type IoTab = "import" | "json" | "openapi" | "mermaid" | "markdown";
+type DetectedKind = "openapi" | "postman" | "curl" | "native";
 
 interface ImportExportModalProps {
   document: ApiTreeDocument;
@@ -35,25 +50,44 @@ export function ImportExportModal({
   onClose,
 }: ImportExportModalProps) {
   const { t } = useApp();
-  const [tab, setTab] = useState<"import" | "json" | "mermaid">("import");
+  const [tab, setTab] = useState<IoTab>("import");
   const [rawInput, setRawInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{
-    kind: "openapi" | "native";
+    kind: DetectedKind;
     doc: ApiTreeDocument;
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const jsonExport = useMemo(() => JSON.stringify(doc, null, 2), [doc]);
+  const openApiExport = useMemo(() => exportApiTreeToOpenApi(doc), [doc]);
   const mermaidExport = useMemo(() => exportApiTreeToMermaid(doc), [doc]);
+  const markdownExport = useMemo(() => exportApiTreeToMarkdown(doc), [doc]);
 
   const parseText = (text: string) => {
     setError(null);
     setPreview(null);
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setError(t.studio.io.invalidJson);
+      return;
+    }
+
+    // 1. Detect cURL commands first when not JSON
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && isCurlInput(trimmed)) {
+      try {
+        const converted = parseCurlCommandsToApiTree(trimmed);
+        setPreview({ kind: "curl", doc: converted });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.studio.io.invalidJson);
+      }
+      return;
+    }
+
     let parsed: unknown;
     try {
-      parsed = JSON.parse(text);
+      parsed = JSON.parse(trimmed);
     } catch {
       setError(t.studio.io.invalidJson);
       return;
@@ -63,6 +97,16 @@ export function ImportExportModal({
       try {
         const converted = parseOpenApiToApiTree(parsed);
         setPreview({ kind: "openapi", doc: converted });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.studio.io.invalidJson);
+      }
+      return;
+    }
+
+    if (isPostmanCollection(parsed)) {
+      try {
+        const converted = parsePostmanToApiTree(parsed);
+        setPreview({ kind: "postman", doc: converted });
       } catch (err) {
         setError(err instanceof Error ? err.message : t.studio.io.invalidJson);
       }
@@ -95,19 +139,38 @@ export function ImportExportModal({
     }
   };
 
-  const handleDownloadJson = () => {
-    const blob = new Blob([jsonExport], { type: "application/json" });
+  const handleDownload = (
+    content: string,
+    filename: string,
+    mime = "application/json"
+  ) => {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `apitree-${slugify(doc.name)}.json`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
   };
 
+  const detectedLabel = (kind: DetectedKind) => {
+    switch (kind) {
+      case "openapi":
+        return t.studio.io.detectedOpenApi;
+      case "postman":
+        return t.studio.io.detectedPostman;
+      case "curl":
+        return t.studio.io.detectedCurl;
+      case "native":
+        return t.studio.io.detectedNative;
+    }
+  };
+
+  const slug = slugify(doc.name);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0f172a]">
+      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0f172a]">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
             {t.studio.io.title}
@@ -122,19 +185,21 @@ export function ImportExportModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 border-b border-slate-200 bg-slate-50 px-5 pt-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-5 pt-2.5 dark:border-slate-800 dark:bg-slate-900/60">
           {(
             [
               ["import", t.studio.io.tabImport],
               ["json", t.studio.io.tabJson],
+              ["openapi", t.studio.io.tabOpenApi],
               ["mermaid", t.studio.io.tabMermaid],
+              ["markdown", t.studio.io.tabMarkdown],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`rounded-t-lg border-b-2 px-3 py-2 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-t-lg border-b-2 px-3 py-2 text-xs font-semibold transition ${
                 tab === id
                   ? "border-sky-500 text-sky-600 dark:text-sky-400"
                   : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -164,7 +229,7 @@ export function ImportExportModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".json,application/json"
+                  accept=".json,.txt,application/json,text/plain"
                   onChange={handleFile}
                   className="hidden"
                 />
@@ -180,13 +245,24 @@ export function ImportExportModal({
                   <Sparkles className="h-3.5 w-3.5" />
                   {t.studio.io.loadSample}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRawInput(SAMPLE_CURL_COMMANDS);
+                    parseText(SAMPLE_CURL_COMMANDS);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 font-semibold text-violet-700 hover:bg-violet-500/15 dark:text-violet-300"
+                >
+                  <Terminal className="h-3.5 w-3.5" />
+                  {t.studio.io.loadSampleCurl}
+                </button>
               </div>
 
               <textarea
                 rows={9}
                 value={rawInput}
                 onChange={(e) => setRawInput(e.target.value)}
-                placeholder='{ "openapi": "3.1.0", "info": { "title": "My API" }, "paths": { ... } }'
+                placeholder='{ "openapi": "3.1.0", ... }  OR  Postman JSON  OR  curl -X GET "https://api.example.com/v1/users"'
                 className="w-full rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none dark:border-slate-700"
               />
 
@@ -200,10 +276,7 @@ export function ImportExportModal({
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
                   <div>
                     <div className="font-semibold text-emerald-700 dark:text-emerald-300">
-                      {preview.kind === "openapi"
-                        ? t.studio.io.detectedOpenApi
-                        : t.studio.io.detectedNative}
-                      : {preview.doc.name}
+                      {detectedLabel(preview.kind)}: {preview.doc.name}
                     </div>
                     <div className="mt-0.5 font-mono text-[11px] text-emerald-800/80 dark:text-emerald-200/80">
                       {preview.doc.services.length} services ·{" "}
@@ -251,13 +324,13 @@ export function ImportExportModal({
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  {copiedKey === "json"
-                    ? t.studio.io.copied
-                    : t.studio.io.copyCode}
+                  {copiedKey === "json" ? t.studio.io.copied : t.studio.io.copyCode}
                 </button>
                 <button
                   type="button"
-                  onClick={handleDownloadJson}
+                  onClick={() =>
+                    handleDownload(jsonExport, `apitree-${slug}.json`)
+                  }
                   className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -266,6 +339,38 @@ export function ImportExportModal({
               </div>
               <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-sky-300 dark:border-slate-800">
                 {jsonExport}
+              </pre>
+            </div>
+          )}
+
+          {tab === "openapi" && (
+            <div className="space-y-3">
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopy("openapi", openApiExport)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {copiedKey === "openapi" ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedKey === "openapi" ? t.studio.io.copied : t.studio.io.copyCode}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDownload(openApiExport, `${slug}.openapi.json`)
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {t.studio.io.downloadOpenApi}
+                </button>
+              </div>
+              <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-violet-300 dark:border-slate-800">
+                {openApiExport}
               </pre>
             </div>
           )}
@@ -283,13 +388,47 @@ export function ImportExportModal({
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  {copiedKey === "mermaid"
-                    ? t.studio.io.copied
-                    : t.studio.io.copyCode}
+                  {copiedKey === "mermaid" ? t.studio.io.copied : t.studio.io.copyCode}
                 </button>
               </div>
               <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-emerald-300 dark:border-slate-800">
                 {mermaidExport}
+              </pre>
+            </div>
+          )}
+
+          {tab === "markdown" && (
+            <div className="space-y-3">
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopy("markdown", markdownExport)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {copiedKey === "markdown" ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedKey === "markdown" ? t.studio.io.copied : t.studio.io.copyCode}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDownload(
+                      markdownExport,
+                      `${slug}-architecture.md`,
+                      "text/markdown"
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {t.studio.io.downloadMarkdown}
+                </button>
+              </div>
+              <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-amber-200 dark:border-slate-800">
+                {markdownExport}
               </pre>
             </div>
           )}
