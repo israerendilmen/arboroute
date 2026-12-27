@@ -34,7 +34,48 @@ export type ProjectType =
 
 export type Locale = "en" | "tr";
 export type ThemeMode = "dark" | "light";
-export type ViewMode = "graph" | "tree" | "matrix" | "audit";
+export type ViewMode = "graph" | "tree" | "matrix" | "audit" | "diff";
+
+export type DiffSeverity = "breaking" | "warning" | "safe";
+
+export type DiffChangeKind = "added" | "removed" | "modified";
+
+export interface EndpointFieldChange {
+  field: "status" | "auth" | "latency" | "rateLimit" | "name" | "summary";
+  from: string;
+  to: string;
+  severity: DiffSeverity;
+}
+
+export interface EndpointDiffItem {
+  key: string;
+  kind: DiffChangeKind;
+  severity: DiffSeverity;
+  method: HttpMethod;
+  path: string;
+  name: string;
+  baselineEndpointId?: string;
+  currentEndpointId?: string;
+  impactedProjectNames: string[];
+  changes: EndpointFieldChange[];
+}
+
+export interface ApiTreeDiffReport {
+  baselineName: string;
+  currentName: string;
+  breakingCount: number;
+  warningCount: number;
+  safeCount: number;
+  addedCount: number;
+  removedCount: number;
+  modifiedCount: number;
+  addedEdgesCount: number;
+  removedEdgesCount: number;
+  addedProjectsCount: number;
+  removedProjectsCount: number;
+  totalChanges: number;
+  items: EndpointDiffItem[];
+}
 
 export type AuditSeverity = "critical" | "warning" | "info";
 

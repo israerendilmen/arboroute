@@ -8,6 +8,7 @@ import {
   Command,
   FileUp,
   GitBranch,
+  GitCompareArrows,
   Grid3X3,
   ListTree,
   Moon,
@@ -43,6 +44,7 @@ import type {
 import { BranchListView } from "./BranchListView";
 import { ProjectMatrixView } from "./ProjectMatrixView";
 import { HealthAuditView } from "./HealthAuditView";
+import { DiffView } from "./DiffView";
 import { InspectorDrawer } from "./InspectorDrawer";
 import { EntityModal, type ModalRequest } from "./EntityModal";
 import { ImportExportModal } from "./ImportExportModal";
@@ -588,6 +590,7 @@ export function StudioWorkspace() {
               ["tree", t.studio.views.tree, ListTree],
               ["matrix", t.studio.views.matrix, Grid3X3],
               ["audit", t.studio.views.audit, ShieldAlert],
+              ["diff", t.studio.views.diff, GitCompareArrows],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
@@ -894,6 +897,15 @@ export function StudioWorkspace() {
           {viewMode === "audit" && (
             <HealthAuditView
               document={doc}
+              onInspect={(target) => {
+                setSelection(target);
+              }}
+            />
+          )}
+          {viewMode === "diff" && (
+            <DiffView
+              document={doc}
+              savedWorkspaces={savedWorkspaces}
               onInspect={(target) => {
                 setSelection(target);
               }}

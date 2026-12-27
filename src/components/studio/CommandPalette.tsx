@@ -4,7 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   FileUp,
   GitBranch,
+  GitCompareArrows,
   Grid3X3,
+  ImageDown,
+  CopyPlus,
   Languages,
   ListTree,
   Moon,
@@ -50,6 +53,8 @@ interface CommandPaletteProps {
   onOpenAdd: (kind: "service" | "endpoint" | "edge" | "project") => void;
   onOpenImportExport: () => void;
   onShare: () => void;
+  onDuplicateWorkspace?: () => void;
+  onDownloadSvg?: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onSwitchWorkspace: (id: string) => void;
@@ -67,6 +72,8 @@ export function CommandPalette({
   onOpenAdd,
   onOpenImportExport,
   onShare,
+  onDuplicateWorkspace,
+  onDownloadSvg,
   onUndo,
   onRedo,
   onSwitchWorkspace,
@@ -143,6 +150,35 @@ export function CommandPalette({
         icon: <ShieldAlert className="h-3.5 w-3.5" />,
         onRun: () => onSwitchView("audit"),
       },
+      {
+        id: "act-view-diff",
+        group: "actions",
+        label: t.studio.views.diff,
+        icon: <GitCompareArrows className="h-3.5 w-3.5" />,
+        onRun: () => onSwitchView("diff"),
+      },
+      ...(onDuplicateWorkspace
+        ? [
+            {
+              id: "act-dup-ws",
+              group: "actions" as const,
+              label: "Duplicate workspace",
+              icon: <CopyPlus className="h-3.5 w-3.5" />,
+              onRun: onDuplicateWorkspace,
+            },
+          ]
+        : []),
+      ...(onDownloadSvg
+        ? [
+            {
+              id: "act-dl-svg",
+              group: "actions" as const,
+              label: "Download SVG diagram",
+              icon: <ImageDown className="h-3.5 w-3.5" />,
+              onRun: onDownloadSvg,
+            },
+          ]
+        : []),
       {
         id: "act-share",
         group: "actions",
@@ -254,6 +290,8 @@ export function CommandPalette({
     onShare,
     onSwitchView,
     onSwitchWorkspace,
+    onDuplicateWorkspace,
+    onDownloadSvg,
     onUndo,
     setLocale,
     t,

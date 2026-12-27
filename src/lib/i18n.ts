@@ -45,6 +45,7 @@ export interface Dictionary {
       tree: string;
       matrix: string;
       audit: string;
+      diff: string;
     };
     undo: string;
     redo: string;
@@ -323,6 +324,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         tree: "Branch List",
         matrix: "Project Matrix",
         audit: "Audit",
+        diff: "Diff",
       },
       undo: "Undo",
       redo: "Redo",
@@ -629,6 +631,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         tree: "Dal Listesi",
         matrix: "Proje Matrisi",
         audit: "Denetim",
+        diff: "Karşılaştır",
       },
       undo: "Geri al",
       redo: "İleri al",
