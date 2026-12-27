@@ -141,6 +141,12 @@ export function EntityModal({
   const [epNotes, setEpNotes] = useState(
     request.kind === "endpoint" ? request.editing?.notes ?? "" : ""
   );
+  const [epReqExample, setEpReqExample] = useState(
+    request.kind === "endpoint" ? request.editing?.requestExample ?? "" : ""
+  );
+  const [epResExample, setEpResExample] = useState(
+    request.kind === "endpoint" ? request.editing?.responseExample ?? "" : ""
+  );
 
   // Edge fields
   const [edgeFrom, setEdgeFrom] = useState(
@@ -236,8 +242,8 @@ export function EntityModal({
           rateLimit: epRateLimit.trim() || undefined,
           avgLatencyMs: lat && Number.isFinite(lat) ? lat : undefined,
           notes: epNotes.trim() || undefined,
-          requestExample: request.editing?.requestExample,
-          responseExample: request.editing?.responseExample,
+          requestExample: epReqExample.trim() || undefined,
+          responseExample: epResExample.trim() || undefined,
           tags: request.editing?.tags,
         },
         Boolean(request.editing)
@@ -531,6 +537,33 @@ export function EntityModal({
                   onChange={(e) => setEpNotes(e.target.value)}
                   className={inputCls}
                 />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.requestExample}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={epReqExample}
+                    onChange={(e) => setEpReqExample(e.target.value)}
+                    placeholder='{ "id": "ord_123" }'
+                    className={`${inputCls} font-mono text-[11px]`}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.responseExample}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={epResExample}
+                    onChange={(e) => setEpResExample(e.target.value)}
+                    placeholder='{ "status": "ok" }'
+                    className={`${inputCls} font-mono text-[11px]`}
+                  />
+                </div>
               </div>
             </>
           )}

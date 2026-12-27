@@ -22,13 +22,26 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { MethodBadge, StatusDot } from "@/components/ui/MethodBadge";
-import { computeImpactAnalysis, computeTreeLayout } from "@/lib/graph";
+import {
+  computeImpactAnalysis,
+  computeTreeLayout,
+  getEdgeColor,
+} from "@/lib/graph";
 import type {
   ApiTreeDocument,
   CanvasFilters,
+  EdgeRelationType,
   ProjectType,
   SelectionTarget,
 } from "@/types/apitree";
+
+const EDGE_RELATIONS: EdgeRelationType[] = [
+  "calls",
+  "triggers",
+  "authenticates",
+  "reads-from",
+  "publishes",
+];
 
 interface ApiTreeCanvasProps {
   document: ApiTreeDocument;
@@ -76,6 +89,9 @@ export function ApiTreeCanvas({
   const [scale, setScale] = useState(compact ? 0.72 : 0.9);
   const [pan, setPan] = useState({ x: 16, y: 12 });
   const [isDragging, setIsDragging] = useState(false);
+  const [activeRelation, setActiveRelation] = useState<EdgeRelationType | null>(
+    null
+  );
 
   const dragStateRef = useRef<{
     startX: number;
@@ -346,23 +362,28 @@ export function ApiTreeCanvas({
 
             {/* Inter-endpoint dependency arcs */}
             {layout.edgeCurves.map((c) => {
-              const active = !hasSelection || impact.highlightedEdgeIds.has(c.id);
+              const matchesRelation =
+                !activeRelation || c.relation === activeRelation;
+              const active =
+                matchesRelation &&
+                (!hasSelection || impact.highlightedEdgeIds.has(c.id));
               const markerId = `arrow-${c.color.slice(1)}`;
+              const dimmed = hasSelection || activeRelation !== null;
               return (
                 <g
                   key={c.id}
-                  style={{ opacity: hasSelection ? (active ? 1 : 0.08) : 0.82 }}
+                  style={{ opacity: dimmed ? (active ? 1 : 0.08) : 0.82 }}
                   className="transition-opacity duration-200"
                 >
                   <path
                     d={c.path}
                     fill="none"
                     stroke={c.color}
-                    strokeWidth={active && hasSelection ? 2.6 : 1.9}
+                    strokeWidth={active && dimmed ? 2.6 : 1.9}
                     strokeDasharray={c.async ? "5 5" : undefined}
                     markerEnd={`url(#${markerId})`}
                     className={
-                      c.async || (hasSelection && active)
+                      c.async || (dimmed && active)
                         ? "animate-dash-flow"
                         : undefined
                     }
@@ -375,9 +396,13 @@ export function ApiTreeCanvas({
           {/* Edge relation pill labels */}
           {layout.edgeCurves.map((c) => {
             if (c.labelX === undefined || c.labelY === undefined) return null;
-            const active = !hasSelection || impact.highlightedEdgeIds.has(c.id);
-            if (!active && hasSelection) return null;
-            if (!hasSelection && compact) return null;
+            const matchesRelation =
+              !activeRelation || c.relation === activeRelation;
+            const active =
+              matchesRelation &&
+              (!hasSelection || impact.highlightedEdgeIds.has(c.id));
+            if (!active && (hasSelection || activeRelation)) return null;
+            if (!hasSelection && !activeRelation && compact) return null;
             return (
               <div
                 key={`lbl-${c.id}`}
@@ -589,6 +614,49 @@ export function ApiTreeCanvas({
                     </span>
                   )}
                 </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Interactive Edge Relation Legend (Studio mode) */}
+      {!compact && layout.edgeCurves.length > 0 && (
+        <div
+          data-canvas-ui="true"
+          className="absolute top-3 right-3 hidden flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white/90 p-1 shadow-xs backdrop-blur-md md:flex dark:border-slate-800 dark:bg-slate-900/90"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveRelation(null)}
+            className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+              activeRelation === null
+                ? "bg-slate-900 text-white dark:bg-slate-700"
+                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            }`}
+          >
+            {t.studio.legend.all}
+          </button>
+          {EDGE_RELATIONS.map((rel) => {
+            const color = getEdgeColor(rel);
+            const active = activeRelation === rel;
+            return (
+              <button
+                key={rel}
+                type="button"
+                onClick={() => setActiveRelation(active ? null : rel)}
+                style={
+                  active
+                    ? { backgroundColor: `${color}22`, color }
+                    : undefined
+                }
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: color }}
+                />
+                {t.enums.relation[rel]}
               </button>
             );
           })}

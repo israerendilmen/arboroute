@@ -1,19 +1,25 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Check,
   ChevronDown,
+  Command,
   FileUp,
   GitBranch,
   Grid3X3,
   ListTree,
   Moon,
+  Pencil,
   Plus,
+  Redo2,
   RotateCcw,
   Search,
+  Share2,
   ShieldAlert,
   Sun,
+  Undo2,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
@@ -22,6 +28,7 @@ import { ApiTreeCanvas } from "@/components/graph/ApiTreeCanvas";
 import { PRESET_DOCUMENTS } from "@/data/presets";
 import { runArchitectureAudit } from "@/lib/audit";
 import { validateApiTreeDocument } from "@/lib/graph";
+import { decodeTreeFromHash, encodeTreeToHash } from "@/lib/share";
 import type {
   ApiEdge,
   ApiEndpoint,
@@ -39,8 +46,12 @@ import { HealthAuditView } from "./HealthAuditView";
 import { InspectorDrawer } from "./InspectorDrawer";
 import { EntityModal, type ModalRequest } from "./EntityModal";
 import { ImportExportModal } from "./ImportExportModal";
+import { CommandPalette } from "./CommandPalette";
 
-const STORAGE_KEY = "apitree.workspace.v1";
+const LEGACY_STORAGE_KEY = "apitree.workspace.v1";
+const WORKSPACES_KEY = "apitree.workspaces.v2";
+const ACTIVE_WS_KEY = "apitree.activeWorkspaceId.v2";
+const MAX_HISTORY = 30;
 
 function cloneDoc(doc: ApiTreeDocument): ApiTreeDocument {
   return JSON.parse(JSON.stringify(doc)) as ApiTreeDocument;
@@ -48,7 +59,7 @@ function cloneDoc(doc: ApiTreeDocument): ApiTreeDocument {
 
 function createBlankDoc(): ApiTreeDocument {
   return {
-    id: `blank-${Date.now()}`,
+    id: `custom-${Date.now()}`,
     name: "Untitled API Tree",
     version: "0.1.0",
     description: "Start by adding services, endpoints, and connected projects.",
@@ -74,7 +85,13 @@ export function StudioWorkspace() {
   const [doc, setDoc] = useState<ApiTreeDocument>(() =>
     cloneDoc(PRESET_DOCUMENTS[0])
   );
+  const [savedWorkspaces, setSavedWorkspaces] = useState<
+    Record<string, ApiTreeDocument>
+  >({});
+  const [past, setPast] = useState<ApiTreeDocument[]>([]);
+  const [future, setFuture] = useState<ApiTreeDocument[]>([]);
   const [hydrated, setHydrated] = useState(false);
+
   const [viewMode, setViewMode] = useState<ViewMode>("graph");
   const [selection, setSelection] = useState<SelectionTarget>({
     kind: "endpoint",
@@ -87,44 +104,140 @@ export function StudioWorkspace() {
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [modalRequest, setModalRequest] = useState<ModalRequest | null>(null);
   const [ioModalOpen, setIoModalOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const [renaming, setRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const addMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Hydrate workspace from localStorage
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown;
-        const res = validateApiTreeDocument(parsed);
-        if (res.ok) {
-          setDoc(res.document);
-          setSelection(
-            res.document.endpoints[0]
-              ? { kind: "endpoint", id: res.document.endpoints[0].id }
-              : null
-          );
-        }
-      }
-    } catch {
-      // ignore invalid storage
-    } finally {
-      setHydrated(true);
-    }
+  const commitDoc = useCallback(
+    (updater: (prev: ApiTreeDocument) => ApiTreeDocument) => {
+      setDoc((prev) => {
+        const next = {
+          ...updater(prev),
+          updatedAt: new Date().toISOString().slice(0, 10),
+        };
+        setPast((h) => [...h.slice(-(MAX_HISTORY - 1)), cloneDoc(prev)]);
+        setFuture([]);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleUndo = useCallback(() => {
+    setPast((prevPast) => {
+      if (prevPast.length === 0) return prevPast;
+      const previous = prevPast[prevPast.length - 1];
+      setDoc((curr) => {
+        setFuture((f) => [cloneDoc(curr), ...f.slice(0, MAX_HISTORY - 1)]);
+        return previous;
+      });
+      return prevPast.slice(0, -1);
+    });
   }, []);
 
-  // Auto-save workspace
+  const handleRedo = useCallback(() => {
+    setFuture((prevFuture) => {
+      if (prevFuture.length === 0) return prevFuture;
+      const next = prevFuture[0];
+      setDoc((curr) => {
+        setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), cloneDoc(curr)]);
+        return next;
+      });
+      return prevFuture.slice(1);
+    });
+  }, []);
+
+  // Hydrate from URL #tree=... OR multi-workspace storage (migrating v1)
+  useEffect(() => {
+    let active = true;
+    const hydrate = async () => {
+      try {
+        const hash = window.location.hash;
+        if (hash && hash.includes("tree=")) {
+          const shared = await decodeTreeFromHash(hash);
+          if (shared && active) {
+            setDoc(shared);
+            setSavedWorkspaces((prev) => ({ ...prev, [shared.id]: shared }));
+            setSelection(
+              shared.endpoints[0]
+                ? { kind: "endpoint", id: shared.endpoints[0].id }
+                : null
+            );
+            setHydrated(true);
+            return;
+          }
+        }
+
+        const loadedMap: Record<string, ApiTreeDocument> = {};
+        const rawV2 = window.localStorage.getItem(WORKSPACES_KEY);
+        if (rawV2) {
+          const parsedMap = JSON.parse(rawV2) as Record<string, unknown>;
+          if (parsedMap && typeof parsedMap === "object") {
+            for (const [k, v] of Object.entries(parsedMap)) {
+              const res = validateApiTreeDocument(v);
+              if (res.ok) loadedMap[k] = res.document;
+            }
+          }
+        }
+
+        if (Object.keys(loadedMap).length === 0) {
+          const rawV1 = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (rawV1) {
+            const res = validateApiTreeDocument(JSON.parse(rawV1));
+            if (res.ok) {
+              loadedMap[res.document.id] = res.document;
+            }
+          }
+        }
+
+        const activeId = window.localStorage.getItem(ACTIVE_WS_KEY);
+        if (!active) return;
+        setSavedWorkspaces(loadedMap);
+
+        const initial =
+          (activeId && loadedMap[activeId]) ||
+          (activeId && PRESET_DOCUMENTS.find((p) => p.id === activeId)) ||
+          Object.values(loadedMap)[0] ||
+          PRESET_DOCUMENTS[0];
+
+        const copy = cloneDoc(initial);
+        setDoc(copy);
+        setSelection(
+          copy.endpoints[0] ? { kind: "endpoint", id: copy.endpoints[0].id } : null
+        );
+      } catch {
+        // ignore invalid storage
+      } finally {
+        if (active) setHydrated(true);
+      }
+    };
+    void hydrate();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist current doc into savedWorkspaces + localStorage
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
-    } catch {
-      // ignore quota errors
-    }
+    setSavedWorkspaces((prev) => {
+      const next = { ...prev, [doc.id]: doc };
+      try {
+        window.localStorage.setItem(WORKSPACES_KEY, JSON.stringify(next));
+        window.localStorage.setItem(ACTIVE_WS_KEY, doc.id);
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
   }, [doc, hydrated]);
 
-  // Keyboard shortcuts: / or Cmd/Ctrl+K focuses search, Esc closes add menu
+  // Global keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -132,21 +245,29 @@ export function StudioWorkspace() {
         target?.tagName === "INPUT" ||
         target?.tagName === "TEXTAREA" ||
         target?.tagName === "SELECT";
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        setPaletteOpen((v) => !v);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing) {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y" && !typing) {
+        e.preventDefault();
+        handleRedo();
       } else if (e.key === "/" && !typing) {
         e.preventDefault();
         searchInputRef.current?.focus();
       } else if (e.key === "Escape") {
         setAddMenuOpen(false);
+        setRenaming(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [handleRedo, handleUndo]);
 
-  // Close add menu on outside click
   useEffect(() => {
     if (!addMenuOpen) return;
     const onDown = (e: MouseEvent) => {
@@ -189,21 +310,43 @@ export function StudioWorkspace() {
         ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
         : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
 
-  const touch = (next: ApiTreeDocument): ApiTreeDocument => ({
-    ...next,
-    updatedAt: new Date().toISOString().slice(0, 10),
-  });
+  const customWorkspacesList = useMemo(() => {
+    const presetIds = new Set(PRESET_DOCUMENTS.map((p) => p.id));
+    return Object.values(savedWorkspaces).filter((w) => !presetIds.has(w.id));
+  }, [savedWorkspaces]);
+
+  const allPaletteWorkspaces = useMemo(
+    () => [
+      ...PRESET_DOCUMENTS.map((p) => ({
+        id: p.id,
+        name: savedWorkspaces[p.id]?.name ?? p.name,
+        isPreset: true,
+      })),
+      ...customWorkspacesList.map((w) => ({
+        id: w.id,
+        name: w.name,
+        isPreset: false,
+      })),
+    ],
+    [customWorkspacesList, savedWorkspaces]
+  );
 
   const handleWorkspaceChange = (value: string) => {
     if (value === "__blank__") {
       const blank = createBlankDoc();
+      setPast([]);
+      setFuture([]);
       setDoc(blank);
       setSelection({ kind: "service", id: blank.services[0].id });
       return;
     }
+    const saved = savedWorkspaces[value];
     const preset = PRESET_DOCUMENTS.find((p) => p.id === value);
-    if (preset) {
-      const copy = cloneDoc(preset);
+    const chosen = saved ?? preset;
+    if (chosen) {
+      const copy = cloneDoc(chosen);
+      setPast([]);
+      setFuture([]);
       setDoc(copy);
       setSelection(
         copy.endpoints[0] ? { kind: "endpoint", id: copy.endpoints[0].id } : null
@@ -215,32 +358,53 @@ export function StudioWorkspace() {
     const preset =
       PRESET_DOCUMENTS.find((p) => p.id === doc.id) ?? PRESET_DOCUMENTS[0];
     const copy = cloneDoc(preset);
+    setPast([]);
+    setFuture([]);
     setDoc(copy);
     setSelection(
       copy.endpoints[0] ? { kind: "endpoint", id: copy.endpoints[0].id } : null
     );
   };
 
-  // CRUD handlers
+  const handleShareLink = async () => {
+    try {
+      const token = await encodeTreeToHash(doc);
+      const url = `${window.location.origin}/studio#tree=${token}`;
+      window.history.replaceState(null, "", `#tree=${token}`);
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const commitRename = () => {
+    const trimmed = renameDraft.trim();
+    if (trimmed && trimmed !== doc.name) {
+      commitDoc((prev) => ({ ...prev, name: trimmed }));
+    }
+    setRenaming(false);
+  };
+
+  // CRUD handlers (all push onto undo/redo history via commitDoc)
   const handleSaveService = (svc: ApiService, isEdit: boolean) => {
-    setDoc((prev) =>
-      touch({
-        ...prev,
-        services: isEdit
-          ? prev.services.map((s) => (s.id === svc.id ? svc : s))
-          : [...prev.services, svc],
-      })
-    );
+    commitDoc((prev) => ({
+      ...prev,
+      services: isEdit
+        ? prev.services.map((s) => (s.id === svc.id ? svc : s))
+        : [...prev.services, svc],
+    }));
     setSelection({ kind: "service", id: svc.id });
   };
 
   const handleDeleteService = (id: string) => {
     if (!window.confirm(t.studio.inspector.confirmDelete)) return;
-    setDoc((prev) => {
+    commitDoc((prev) => {
       const removedEpIds = new Set(
         prev.endpoints.filter((e) => e.serviceId === id).map((e) => e.id)
       );
-      return touch({
+      return {
         ...prev,
         services: prev.services.filter((s) => s.id !== id),
         endpoints: prev.endpoints.filter((e) => e.serviceId !== id),
@@ -253,97 +417,88 @@ export function StudioWorkspace() {
           ...p,
           endpointIds: p.endpointIds.filter((eid) => !removedEpIds.has(eid)),
         })),
-      });
+      };
     });
     setSelection(null);
   };
 
   const handleSaveEndpoint = (ep: ApiEndpoint, isEdit: boolean) => {
-    setDoc((prev) =>
-      touch({
-        ...prev,
-        endpoints: isEdit
-          ? prev.endpoints.map((e) => (e.id === ep.id ? ep : e))
-          : [...prev.endpoints, ep],
-      })
-    );
+    commitDoc((prev) => ({
+      ...prev,
+      endpoints: isEdit
+        ? prev.endpoints.map((e) => (e.id === ep.id ? ep : e))
+        : [...prev.endpoints, ep],
+    }));
     setSelection({ kind: "endpoint", id: ep.id });
   };
 
   const handleDeleteEndpoint = (id: string) => {
     if (!window.confirm(t.studio.inspector.confirmDelete)) return;
-    setDoc((prev) =>
-      touch({
-        ...prev,
-        endpoints: prev.endpoints
-          .filter((e) => e.id !== id)
-          .map((e) => (e.parentId === id ? { ...e, parentId: null } : e)),
-        edges: prev.edges.filter(
-          (ed) => ed.fromEndpointId !== id && ed.toEndpointId !== id
-        ),
-        projects: prev.projects.map((p) => ({
-          ...p,
-          endpointIds: p.endpointIds.filter((eid) => eid !== id),
-        })),
-      })
-    );
+    commitDoc((prev) => ({
+      ...prev,
+      endpoints: prev.endpoints
+        .filter((e) => e.id !== id)
+        .map((e) => (e.parentId === id ? { ...e, parentId: null } : e)),
+      edges: prev.edges.filter(
+        (ed) => ed.fromEndpointId !== id && ed.toEndpointId !== id
+      ),
+      projects: prev.projects.map((p) => ({
+        ...p,
+        endpointIds: p.endpointIds.filter((eid) => eid !== id),
+      })),
+    }));
     setSelection(null);
   };
 
   const handleSaveEdge = (edge: ApiEdge) => {
-    setDoc((prev) => touch({ ...prev, edges: [...prev.edges, edge] }));
+    commitDoc((prev) => ({ ...prev, edges: [...prev.edges, edge] }));
     setSelection({ kind: "endpoint", id: edge.fromEndpointId });
   };
 
   const handleDeleteEdge = (edgeId: string) => {
-    setDoc((prev) =>
-      touch({ ...prev, edges: prev.edges.filter((ed) => ed.id !== edgeId) })
-    );
+    commitDoc((prev) => ({
+      ...prev,
+      edges: prev.edges.filter((ed) => ed.id !== edgeId),
+    }));
   };
 
   const handleSaveProject = (prj: ConnectedProject, isEdit: boolean) => {
-    setDoc((prev) =>
-      touch({
-        ...prev,
-        projects: isEdit
-          ? prev.projects.map((p) => (p.id === prj.id ? prj : p))
-          : [...prev.projects, prj],
-      })
-    );
+    commitDoc((prev) => ({
+      ...prev,
+      projects: isEdit
+        ? prev.projects.map((p) => (p.id === prj.id ? prj : p))
+        : [...prev.projects, prj],
+    }));
     setSelection({ kind: "project", id: prj.id });
   };
 
   const handleDeleteProject = (id: string) => {
     if (!window.confirm(t.studio.inspector.confirmDelete)) return;
-    setDoc((prev) =>
-      touch({
-        ...prev,
-        projects: prev.projects.filter((p) => p.id !== id),
-      })
-    );
+    commitDoc((prev) => ({
+      ...prev,
+      projects: prev.projects.filter((p) => p.id !== id),
+    }));
     setSelection(null);
   };
 
   const handleToggleProjectEndpoint = (projectId: string, endpointId: string) => {
-    setDoc((prev) =>
-      touch({
-        ...prev,
-        projects: prev.projects.map((p) => {
-          if (p.id !== projectId) return p;
-          const exists = p.endpointIds.includes(endpointId);
-          return {
-            ...p,
-            endpointIds: exists
-              ? p.endpointIds.filter((id) => id !== endpointId)
-              : [...p.endpointIds, endpointId],
-          };
-        }),
-      })
-    );
+    commitDoc((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => {
+        if (p.id !== projectId) return p;
+        const exists = p.endpointIds.includes(endpointId);
+        return {
+          ...p,
+          endpointIds: exists
+            ? p.endpointIds.filter((id) => id !== endpointId)
+            : [...p.endpointIds, endpointId],
+        };
+      }),
+    }));
   };
 
   const handleImport = (imported: ApiTreeDocument) => {
-    setDoc(imported);
+    commitDoc(() => imported);
     setFilterServiceId("");
     setFilterProjectId("");
     setFilterMethod("");
@@ -357,38 +512,69 @@ export function StudioWorkspace() {
     );
   };
 
-  const isKnownPreset = PRESET_DOCUMENTS.some((p) => p.id === doc.id);
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#070b14] dark:text-slate-100">
       {/* Top Bar */}
       <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 dark:border-slate-800 dark:bg-[#0b1120]">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2">
           <Link href="/" className="shrink-0">
-            <Logo />
+            <Logo size="sm" />
           </Link>
           <span className="hidden h-5 w-px bg-slate-200 sm:block dark:bg-slate-800" />
-          <select
-            aria-label={t.studio.workspace}
-            value={isKnownPreset ? doc.id : "__current__"}
-            onChange={(e) => handleWorkspaceChange(e.target.value)}
-            className="max-w-[190px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          {renaming ? (
+            <input
+              autoFocus
+              value={renameDraft}
+              onChange={(e) => setRenameDraft(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitRename();
+                if (e.key === "Escape") setRenaming(false);
+              }}
+              className="h-8 w-[180px] rounded-lg border border-sky-500 bg-white px-2 text-xs font-semibold text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-white"
+            />
+          ) : (
+            <select
+              aria-label={t.studio.workspace}
+              value={doc.id}
+              onChange={(e) => handleWorkspaceChange(e.target.value)}
+              className="max-w-[180px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <optgroup label={t.studio.presetsGroup}>
+                {PRESET_DOCUMENTS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {savedWorkspaces[p.id]?.name ?? p.name}
+                  </option>
+                ))}
+              </optgroup>
+              {customWorkspacesList.length > 0 && (
+                <optgroup label={t.studio.savedWorkspaces}>
+                  {customWorkspacesList.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <option value="__blank__">+ {t.studio.newWorkspace}</option>
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setRenameDraft(doc.name);
+              setRenaming(true);
+            }}
+            title={t.studio.renameWorkspace}
+            className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:inline-flex dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
-            {!isKnownPreset && (
-              <option value="__current__">{doc.name}</option>
-            )}
-            {PRESET_DOCUMENTS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-            <option value="__blank__">+ {t.studio.blankWorkspace}</option>
-          </select>
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
           <button
             type="button"
             onClick={handleResetPreset}
             title={t.studio.resetPreset}
-            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 sm:inline-flex dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:inline-flex dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -422,6 +608,28 @@ export function StudioWorkspace() {
 
         {/* Right actions */}
         <div className="flex items-center gap-1.5">
+          {/* Undo / Redo */}
+          <div className="hidden items-center rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 xl:flex">
+            <button
+              type="button"
+              disabled={past.length === 0}
+              onClick={handleUndo}
+              title={`${t.studio.undo} (⌘Z)`}
+              className="flex h-8 w-8 items-center justify-center rounded-l-lg text-slate-600 hover:bg-slate-50 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={future.length === 0}
+              onClick={handleRedo}
+              title={`${t.studio.redo} (⌘⇧Z)`}
+              className="flex h-8 w-8 items-center justify-center rounded-r-lg border-l border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setViewMode("audit")}
@@ -431,6 +639,22 @@ export function StudioWorkspace() {
             <ShieldAlert className="h-3.5 w-3.5" />
             <span>{auditReport.score}</span>
             <span className="opacity-70">{auditReport.grade}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleShareLink()}
+            title={t.studio.share}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {shareCopied ? (
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
+            ) : (
+              <Share2 className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden lg:inline">
+              {shareCopied ? t.studio.shareCopied : t.studio.share}
+            </span>
           </button>
 
           {/* Add dropdown */}
@@ -537,6 +761,15 @@ export function StudioWorkspace() {
               className="h-8 w-full rounded-lg border border-slate-200 bg-white pr-2 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            title={t.studio.commandPalette}
+            className="hidden h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-[11px] font-medium text-slate-500 hover:border-sky-500/40 hover:text-slate-800 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+          >
+            <Command className="h-3 w-3" />K
+          </button>
 
           <select
             value={filterServiceId}
@@ -701,6 +934,23 @@ export function StudioWorkspace() {
           />
         </div>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        document={doc}
+        workspaces={allPaletteWorkspaces}
+        canUndo={past.length > 0}
+        canRedo={future.length > 0}
+        onSelectNode={(target) => setSelection(target)}
+        onSwitchView={(view) => setViewMode(view)}
+        onOpenAdd={(kind) => setModalRequest({ kind })}
+        onOpenImportExport={() => setIoModalOpen(true)}
+        onShare={() => void handleShareLink()}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onSwitchWorkspace={handleWorkspaceChange}
+      />
 
       {modalRequest && (
         <EntityModal
