@@ -337,7 +337,7 @@ export function LandingPage() {
               {t.nav.studio}
             </Link>
             <a
-              href="https://github.com/israerendilmen/apitree"
+              href={GITHUB_REPO_URL}
               target="_blank"
               rel="noreferrer"
               className="hover:text-slate-900 dark:hover:text-white"

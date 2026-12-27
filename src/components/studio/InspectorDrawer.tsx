@@ -20,6 +20,7 @@ import {
   generateMigrationChecklistMarkdown,
 } from "@/lib/audit";
 import { computeImpactAnalysis, getEdgeColor } from "@/lib/graph";
+import { sanitizeExternalUrl } from "@/lib/security";
 import type {
   ApiEndpoint,
   ApiService,
@@ -601,6 +602,7 @@ export function InspectorDrawer({
   // Project Inspector
   const prj = doc.projects.find((p) => p.id === selection.id);
   if (!prj) return null;
+  const safeRepoUrl = sanitizeExternalUrl(prj.repoUrl);
 
   return (
     <aside className="flex h-full flex-col overflow-hidden">
@@ -650,15 +652,15 @@ export function InspectorDrawer({
             {prj.description}
           </p>
         )}
-        {prj.repoUrl && (
+        {safeRepoUrl && (
           <a
-            href={prj.repoUrl}
+            href={safeRepoUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noreferrer noopener"
             className="inline-flex items-center gap-1.5 font-medium text-sky-600 hover:underline dark:text-sky-400"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            {prj.repoUrl}
+            {safeRepoUrl}
           </a>
         )}
 

@@ -1,3 +1,11 @@
+import {
+  DOCUMENT_LIMITS,
+  createUniqueId,
+  sanitizeBaseUrl,
+  sanitizeExternalUrl,
+  sanitizeHexColor,
+  sanitizeText,
+} from "./security.ts";
 import type {
   ApiEdge,
   ApiEndpoint,
@@ -650,7 +658,8 @@ export function validateApiTreeDocument(
     return { ok: false, error: "Document must be a JSON object." };
   }
   const obj = input as Record<string, unknown>;
-  if (typeof obj.name !== "string" || !obj.name.trim()) {
+  const docName = sanitizeText(obj.name, 160);
+  if (!docName) {
     return { ok: false, error: "Missing required string field: name." };
   }
   if (!Array.isArray(obj.services) || !Array.isArray(obj.endpoints)) {
@@ -659,44 +668,65 @@ export function validateApiTreeDocument(
       error: "Document must contain services and endpoints arrays.",
     };
   }
+  if (obj.services.length > DOCUMENT_LIMITS.maxServices) {
+    return { ok: false, error: `Too many services (max ${DOCUMENT_LIMITS.maxServices}).` };
+  }
+  if (obj.endpoints.length > DOCUMENT_LIMITS.maxEndpoints) {
+    return { ok: false, error: `Too many endpoints (max ${DOCUMENT_LIMITS.maxEndpoints}).` };
+  }
 
+  const seenServiceIds = new Set<string>();
+  const serviceIdRemap = new Map<string, string>();
   const services: ApiService[] = [];
   for (const s of obj.services) {
     if (!s || typeof s !== "object") {
       return { ok: false, error: "Each service must be an object." };
     }
     const sr = s as Record<string, unknown>;
-    if (typeof sr.id !== "string" || typeof sr.name !== "string") {
+    const rawId = sanitizeText(sr.id, 128);
+    const svcName = sanitizeText(sr.name, 140);
+    if (!rawId || !svcName) {
       return { ok: false, error: "Each service requires string id and name." };
     }
+    const id = seenServiceIds.has(rawId)
+      ? createUniqueId("svc", seenServiceIds)
+      : rawId;
+    seenServiceIds.add(id);
+    if (!serviceIdRemap.has(rawId)) serviceIdRemap.set(rawId, id);
+
     services.push({
-      id: sr.id,
-      name: sr.name,
-      baseUrl: typeof sr.baseUrl === "string" ? sr.baseUrl : "/",
-      description: typeof sr.description === "string" ? sr.description : "",
-      color: typeof sr.color === "string" ? sr.color : "#0ea5e9",
-      owner: typeof sr.owner === "string" ? sr.owner : undefined,
+      id,
+      name: svcName,
+      baseUrl: sanitizeBaseUrl(sr.baseUrl),
+      description: sanitizeText(sr.description, 800),
+      color: sanitizeHexColor(sr.color, "#0ea5e9"),
+      owner: sanitizeText(sr.owner, 120) || undefined,
     });
   }
 
+  const seenEndpointIds = new Set<string>();
   const endpoints: ApiEndpoint[] = [];
   for (const e of obj.endpoints) {
     if (!e || typeof e !== "object") {
       return { ok: false, error: "Each endpoint must be an object." };
     }
     const er = e as Record<string, unknown>;
-    if (
-      typeof er.id !== "string" ||
-      typeof er.serviceId !== "string" ||
-      typeof er.path !== "string" ||
-      typeof er.method !== "string"
-    ) {
+    const rawId = sanitizeText(er.id, 160);
+    const rawServiceId = sanitizeText(er.serviceId, 128);
+    const epPath = sanitizeText(er.path, 512);
+    const rawMethod = sanitizeText(er.method, 16);
+    if (!rawId || !rawServiceId || !epPath || !rawMethod) {
       return {
         ok: false,
         error: "Each endpoint requires string id, serviceId, method, and path.",
       };
     }
-    const upperMethod = er.method.toUpperCase() as HttpMethod;
+    const id = seenEndpointIds.has(rawId)
+      ? createUniqueId("ep", seenEndpointIds)
+      : rawId;
+    seenEndpointIds.add(id);
+
+    const upperMethod = rawMethod.toUpperCase() as HttpMethod;
     const method = VALID_METHODS.has(upperMethod) ? upperMethod : "GET";
     const status =
       typeof er.status === "string" && VALID_STATUSES.has(er.status as EndpointStatus)
@@ -706,81 +736,119 @@ export function validateApiTreeDocument(
       typeof er.auth === "string" && VALID_AUTH.has(er.auth as AuthType)
         ? (er.auth as AuthType)
         : "bearer";
+    const rawParentId = sanitizeText(er.parentId, 160);
 
     endpoints.push({
-      id: er.id,
-      serviceId: er.serviceId,
-      parentId: typeof er.parentId === "string" ? er.parentId : null,
+      id,
+      serviceId: serviceIdRemap.get(rawServiceId) ?? rawServiceId,
+      parentId: rawParentId && rawParentId !== id ? rawParentId : null,
       method,
-      path: er.path,
-      name: typeof er.name === "string" && er.name.trim() ? er.name : er.path,
-      summary: typeof er.summary === "string" ? er.summary : "",
+      path: epPath,
+      name: sanitizeText(er.name, 180) || epPath,
+      summary: sanitizeText(er.summary, 1200),
       status,
       auth,
-      rateLimit: typeof er.rateLimit === "string" ? er.rateLimit : undefined,
+      rateLimit: sanitizeText(er.rateLimit, 80) || undefined,
       avgLatencyMs:
-        typeof er.avgLatencyMs === "number" && Number.isFinite(er.avgLatencyMs)
-          ? er.avgLatencyMs
+        typeof er.avgLatencyMs === "number" &&
+        Number.isFinite(er.avgLatencyMs) &&
+        er.avgLatencyMs >= 0
+          ? Math.min(er.avgLatencyMs, 120_000)
           : undefined,
       tags: Array.isArray(er.tags)
-        ? er.tags.filter((t): t is string => typeof t === "string")
+        ? er.tags
+            .filter((t): t is string => typeof t === "string")
+            .slice(0, 20)
+            .map((t) => sanitizeText(t, 48))
+            .filter(Boolean)
         : undefined,
-      requestExample:
-        typeof er.requestExample === "string" ? er.requestExample : undefined,
-      responseExample:
-        typeof er.responseExample === "string" ? er.responseExample : undefined,
-      notes: typeof er.notes === "string" ? er.notes : undefined,
+      requestExample: sanitizeText(er.requestExample, 8000) || undefined,
+      responseExample: sanitizeText(er.responseExample, 8000) || undefined,
+      notes: sanitizeText(er.notes, 2000) || undefined,
     });
   }
 
-  const rawEdges = Array.isArray(obj.edges) ? obj.edges : [];
+  // Drop dangling self/unknown parent references
+  for (const ep of endpoints) {
+    if (ep.parentId && (!seenEndpointIds.has(ep.parentId) || ep.parentId === ep.id)) {
+      ep.parentId = null;
+    }
+  }
+
+  const rawEdges = Array.isArray(obj.edges) ? obj.edges.slice(0, DOCUMENT_LIMITS.maxEdges) : [];
+  const seenEdgeIds = new Set<string>();
   const edges: ApiEdge[] = [];
   for (const ed of rawEdges) {
     if (!ed || typeof ed !== "object") continue;
     const edr = ed as Record<string, unknown>;
+    const rawId = sanitizeText(edr.id, 160);
+    const fromEndpointId = sanitizeText(edr.fromEndpointId, 160);
+    const toEndpointId = sanitizeText(edr.toEndpointId, 160);
     if (
-      typeof edr.id !== "string" ||
-      typeof edr.fromEndpointId !== "string" ||
-      typeof edr.toEndpointId !== "string"
+      !rawId ||
+      !fromEndpointId ||
+      !toEndpointId ||
+      fromEndpointId === toEndpointId ||
+      !seenEndpointIds.has(fromEndpointId) ||
+      !seenEndpointIds.has(toEndpointId)
     ) {
       continue;
     }
+    const id = seenEdgeIds.has(rawId)
+      ? createUniqueId("edge", seenEdgeIds)
+      : rawId;
+    seenEdgeIds.add(id);
+
     const relation =
       typeof edr.relation === "string" &&
       VALID_RELATIONS.has(edr.relation as EdgeRelationType)
         ? (edr.relation as EdgeRelationType)
         : "calls";
     edges.push({
-      id: edr.id,
-      fromEndpointId: edr.fromEndpointId,
-      toEndpointId: edr.toEndpointId,
+      id,
+      fromEndpointId,
+      toEndpointId,
       relation,
-      label: typeof edr.label === "string" ? edr.label : undefined,
+      label: sanitizeText(edr.label, 80) || undefined,
       async: Boolean(edr.async),
     });
   }
 
-  const rawProjects = Array.isArray(obj.projects) ? obj.projects : [];
+  const rawProjects = Array.isArray(obj.projects)
+    ? obj.projects.slice(0, DOCUMENT_LIMITS.maxProjects)
+    : [];
+  const seenProjectIds = new Set<string>();
   const projects: ConnectedProject[] = [];
   for (const p of rawProjects) {
     if (!p || typeof p !== "object") continue;
     const pr = p as Record<string, unknown>;
-    if (typeof pr.id !== "string" || typeof pr.name !== "string") continue;
+    const rawId = sanitizeText(pr.id, 128);
+    const prjName = sanitizeText(pr.name, 140);
+    if (!rawId || !prjName) continue;
+    const id = seenProjectIds.has(rawId)
+      ? createUniqueId("prj", seenProjectIds)
+      : rawId;
+    seenProjectIds.add(id);
+
     const type =
       typeof pr.type === "string" &&
       VALID_PROJECT_TYPES.has(pr.type as ProjectType)
         ? (pr.type as ProjectType)
         : "web";
     projects.push({
-      id: pr.id,
-      name: pr.name,
+      id,
+      name: prjName,
       type,
-      environment: typeof pr.environment === "string" ? pr.environment : "production",
-      description: typeof pr.description === "string" ? pr.description : "",
-      repoUrl: typeof pr.repoUrl === "string" ? pr.repoUrl : undefined,
-      color: typeof pr.color === "string" ? pr.color : "#38bdf8",
+      environment: sanitizeText(pr.environment, 64) || "production",
+      description: sanitizeText(pr.description, 800),
+      repoUrl: sanitizeExternalUrl(pr.repoUrl),
+      color: sanitizeHexColor(pr.color, "#38bdf8"),
       endpointIds: Array.isArray(pr.endpointIds)
-        ? pr.endpointIds.filter((id): id is string => typeof id === "string")
+        ? [...new Set(
+            pr.endpointIds.filter(
+              (eid): eid is string => typeof eid === "string" && seenEndpointIds.has(eid)
+            )
+          )]
         : [],
     });
   }
@@ -788,14 +856,12 @@ export function validateApiTreeDocument(
   return {
     ok: true,
     document: {
-      id: typeof obj.id === "string" && obj.id.trim() ? obj.id : `doc-${Date.now()}`,
-      name: obj.name.trim(),
-      version: typeof obj.version === "string" ? obj.version : "1.0.0",
-      description: typeof obj.description === "string" ? obj.description : "",
+      id: sanitizeText(obj.id, 128) || createUniqueId("doc"),
+      name: docName,
+      version: sanitizeText(obj.version, 48) || "1.0.0",
+      description: sanitizeText(obj.description, 1000),
       updatedAt:
-        typeof obj.updatedAt === "string"
-          ? obj.updatedAt
-          : new Date().toISOString().slice(0, 10),
+        sanitizeText(obj.updatedAt, 32) || new Date().toISOString().slice(0, 10),
       services,
       endpoints,
       edges,
