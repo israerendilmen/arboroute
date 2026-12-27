@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/israerendilmen/arboroute/blob/main/SECURITY.md
+    about: Please follow our private disclosure policy instead of opening a public issue.
+  - name: Questions & Ideas (Discussions)
+    url: https://github.com/israerendilmen/arboroute/discussions
+    about: Ask questions, share your API trees, and discuss ideas with the community.

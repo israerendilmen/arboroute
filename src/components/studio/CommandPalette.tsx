@@ -54,6 +54,7 @@ interface CommandPaletteProps {
   onOpenAdd: (kind: "service" | "endpoint" | "edge" | "project") => void;
   onOpenImportExport: () => void;
   onShare: () => void;
+  onCopyReadmeBadge?: () => void;
   onDuplicateWorkspace?: () => void;
   onDownloadSvg?: () => void;
   onDownloadPng?: () => void;
@@ -75,6 +76,7 @@ export function CommandPalette({
   onOpenAdd,
   onOpenImportExport,
   onShare,
+  onCopyReadmeBadge,
   onDuplicateWorkspace,
   onDownloadSvg,
   onDownloadPng,
@@ -213,6 +215,17 @@ export function CommandPalette({
         icon: <Share2 className="h-3.5 w-3.5" />,
         onRun: onShare,
       },
+      ...(onCopyReadmeBadge
+        ? [
+            {
+              id: "act-readme-badge",
+              group: "actions" as const,
+              label: t.studio.palette.copyReadmeBadge,
+              icon: <Share2 className="h-3.5 w-3.5" />,
+              onRun: onCopyReadmeBadge,
+            },
+          ]
+        : []),
       {
         id: "act-io",
         group: "actions",
@@ -315,6 +328,7 @@ export function CommandPalette({
     onRedo,
     onSelectNode,
     onShare,
+    onCopyReadmeBadge,
     onSwitchView,
     onSwitchWorkspace,
     onDuplicateWorkspace,

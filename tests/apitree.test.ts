@@ -43,7 +43,11 @@ import {
   parseOpenApiToApiTree,
   SAMPLE_OPENAPI_SPEC,
 } from "../src/lib/openapi.ts";
-import { decodeTreeFromHash, encodeTreeToHash } from "../src/lib/share.ts";
+import {
+  decodeTreeFromHash,
+  encodeTreeToHash,
+  generateReadmeBadgeMarkdown,
+} from "../src/lib/share.ts";
 import {
   escapeShellSingleQuoted,
   generateEndpointSnippet,
@@ -576,4 +580,18 @@ test("sanitizeDownloadFilename strips path traversal, slashes, and control chara
   assert.equal(sanitizeDownloadFilename("bad\u0000name\n.svg"), "badname.svg");
   assert.equal(sanitizeDownloadFilename("///..."), "arboroute-export");
   assert.equal(sanitizeDownloadFilename("clean-name_v0.9.yaml"), "clean-name_v0.9.yaml");
+});
+
+test("generateReadmeBadgeMarkdown escapes Shields.io tokens and blocks unsafe links", () => {
+  const badge = generateReadmeBadgeMarkdown(
+    "Acme-API v2 [prod] (main)",
+    "https://arboroute.vercel.app/studio#tree=z.abc)"
+  );
+  assert.ok(badge.startsWith("[![View Acme-API v2 prod main in ArboRoute]("));
+  assert.ok(badge.includes("https://img.shields.io/badge/ArboRoute-Acme--API"));
+  assert.ok(badge.includes("https://arboroute.vercel.app/studio#tree=z.abc%29)"));
+
+  const fallback = generateReadmeBadgeMarkdown("", "javascript:alert(1)");
+  assert.ok(fallback.includes("View API Topology in ArboRoute"));
+  assert.ok(fallback.endsWith("](https://arboroute.vercel.app/studio)"));
 });

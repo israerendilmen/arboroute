@@ -120,3 +120,27 @@ export async function decodeTreeFromHash(
     return null;
   }
 }
+
+export function generateReadmeBadgeMarkdown(
+  docName: string,
+  shareUrl: string
+): string {
+  const safeAlt =
+    docName
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .replace(/[\[\]()]/g, "")
+      .trim()
+      .slice(0, 32) || "API Topology";
+
+  const shieldsMsg = safeAlt.replace(/-/g, "--").replace(/_/g, "__");
+  const encodedMsg = encodeURIComponent(shieldsMsg);
+
+  let safeUrl = "https://arboroute.vercel.app/studio";
+  const candidate = shareUrl.replace(/[\s\u0000-\u001f\u007f]+/g, "");
+  if (/^https?:\/\//i.test(candidate)) {
+    safeUrl = candidate.replace(/\(/g, "%28").replace(/\)/g, "%29");
+  }
+
+  return `[![View ${safeAlt} in ArboRoute](https://img.shields.io/badge/ArboRoute-${encodedMsg}-0ea5e9?style=for-the-badge)](${safeUrl})`;
+}

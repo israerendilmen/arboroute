@@ -4,6 +4,15 @@
 
 # ArboRoute
 
+<p align="center">
+  <a href="https://arboroute.vercel.app/studio"><img src="https://img.shields.io/badge/Live_Demo-Studio-0ea5e9?style=for-the-badge" alt="Live Demo" /></a>
+  <a href="https://github.com/israerendilmen/arboroute/actions/workflows/ci.yml"><img src="https://github.com/israerendilmen/arboroute/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-10b981?style=for-the-badge" alt="License Apache-2.0" /></a>
+  <img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Backend-Zero-8b5cf6?style=for-the-badge" alt="Zero Backend" />
+</p>
+
 Open-source interactive visualizer for **API branches**, **endpoint purposes & dependencies**, **architecture health audits**, **topology diffs**, **multi-language code snippets**, and **connected project impact**.
 
 Map your company's or your own services in one place: see which endpoint calls or triggers another, what each route does, spot deprecated endpoints still in active use, diff breaking changes before release, copy ready-to-run client snippets, and know exactly which web, mobile, worker, or partner projects are affected.
@@ -26,7 +35,7 @@ Map your company's or your own services in one place: see which endpoint calls o
 - **4 Built-in Architecture Presets** — Explore **Acme Commerce Cloud**, **PulsePay Payments API**, **NovaAI Platform**, and **FinBank Open Banking (PSD2)** right away.
 - **Multi-Format Import & Export**
   - **Import:** OpenAPI 3.0/3.1 (**JSON & YAML** with webhook & example extraction), Swagger 2.0, **Postman Collection v2.1 JSON**, **GraphQL SDL** (`Query`/`Mutation`/`Subscription`, linear brace-safe parser), **cURL command(s)**, or native ArboRoute JSON.
-  - **Export:** ArboRoute JSON, **OpenAPI 3.1 (JSON & YAML)**, **TypeScript Types (`.ts`)**, standalone **SVG Vector** (Dark/Light, XML-escaped), **2x Retina PNG**, **Mermaid `flowchart LR`**, and full **Markdown Architecture Catalog (`API_ARCHITECTURE.md`)**.
+  - **Export:** ArboRoute JSON, **OpenAPI 3.1 (JSON & YAML)**, **TypeScript Types (`.ts`)**, standalone **SVG Vector** (Dark/Light, XML-escaped), **2x Retina PNG**, **Mermaid `flowchart LR`**, full **Markdown Architecture Catalog (`API_ARCHITECTURE.md`)**, and **copyable README Badges** linking straight to your live `#tree=...` snapshot.
 - **Security Hardened & Local-First** — Zero backend storage, strict HTTP security headers (`Content-Security-Policy`, `HSTS`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `COOP`, `CORP`, `Permissions-Policy`), URL protocol, download filename, & hex color sanitization, XML escaping for SVG output, shell-safe snippet escaping, ReDoS-safe parsers, and bounded document/storage validation limits.
 - **100% Bilingual & Themeable** — Complete English (`EN`) and Turkish (`TR`) interface across every view and modal, with Light and Dark modes.
 - **Vercel Observability Ready** — Pre-wired with `@vercel/analytics` and `@vercel/speed-insights`.

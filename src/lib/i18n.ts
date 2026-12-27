@@ -196,6 +196,7 @@ export interface Dictionary {
       svgDownloaded: string;
       pngDownloaded: string;
       sharedLoaded: string;
+      readmeBadgeCopied: string;
       serviceCreated: string;
       serviceUpdated: string;
       serviceDeleted: string;
@@ -252,6 +253,7 @@ export interface Dictionary {
       toggleTheme: string;
       switchLanguage: string;
       copyShareLink: string;
+      copyReadmeBadge: string;
       togglePresentation: string;
       downloadPng: string;
     };
@@ -371,6 +373,9 @@ export interface Dictionary {
       light: string;
       copyCode: string;
       copied: string;
+      copyReadmeBadge: string;
+      copiedReadmeBadge: string;
+      readmeBadgeHint: string;
     };
   };
   enums: {
@@ -619,6 +624,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         svgDownloaded: "SVG diagram downloaded",
         pngDownloaded: "PNG (2x) diagram downloaded",
         sharedLoaded: "Loaded shared snapshot",
+        readmeBadgeCopied: "README badge Markdown copied",
         serviceCreated: "Service created",
         serviceUpdated: "Service updated",
         serviceDeleted: "Service deleted",
@@ -676,6 +682,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         toggleTheme: "Toggle Light / Dark theme",
         switchLanguage: "Switch language (EN / TR)",
         copyShareLink: "Copy shareable URL",
+        copyReadmeBadge: "Copy README Badge (Markdown)",
         togglePresentation: "Toggle Presentation Mode",
         downloadPng: "Download PNG (2x)",
       },
@@ -797,6 +804,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
         light: "Light",
         copyCode: "Copy",
         copied: "Copied",
+        copyReadmeBadge: "Copy README Badge",
+        copiedReadmeBadge: "Badge copied",
+        readmeBadgeHint: "Paste this badge into your repository's README to open this live topology in ArboRoute:",
       },
     },
     enums: {
@@ -1068,6 +1078,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         svgDownloaded: "SVG diyagramı indirildi",
         pngDownloaded: "PNG (2x) diyagram indirildi",
         sharedLoaded: "Paylaşılan şema yüklendi",
+        readmeBadgeCopied: "README rozeti kopyalandı",
         serviceCreated: "Servis oluşturuldu",
         serviceUpdated: "Servis güncellendi",
         serviceDeleted: "Servis silindi",
@@ -1125,6 +1136,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         toggleTheme: "Açık / Koyu temayı değiştir",
         switchLanguage: "Dili değiştir (EN / TR)",
         copyShareLink: "Paylaşılabilir bağlantıyı kopyala",
+        copyReadmeBadge: "README Rozeti Kopyala (Markdown)",
         togglePresentation: "Sunum Modunu Aç/Kapat",
         downloadPng: "PNG (2x) İndir",
       },
@@ -1246,6 +1258,9 @@ export const dictionaries: Record<Locale, Dictionary> = {
         light: "Açık",
         copyCode: "Kopyala",
         copied: "Kopyalandı",
+        copyReadmeBadge: "README Rozeti Kopyala",
+        copiedReadmeBadge: "Rozet kopyalandı",
+        readmeBadgeHint: "Bu rozeti reponun README dosyasına yapıştırarak canlı topolojiyi ArboRoute'ta aç:",
       },
     },
     enums: {

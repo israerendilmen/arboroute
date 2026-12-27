@@ -62,7 +62,11 @@ import {
 } from "@/lib/importers";
 import { isOpenApiSpec, parseOpenApiToApiTree } from "@/lib/openapi";
 import { createUniqueId, DOCUMENT_LIMITS, isSafeKey } from "@/lib/security";
-import { decodeTreeFromHash, encodeTreeToHash } from "@/lib/share";
+import {
+  decodeTreeFromHash,
+  encodeTreeToHash,
+  generateReadmeBadgeMarkdown,
+} from "@/lib/share";
 import type {
   ApiEdge,
   ApiEndpoint,
@@ -615,6 +619,18 @@ export function StudioWorkspace() {
       await navigator.clipboard.writeText(url);
       setShareCopied(true);
       setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleCopyReadmeBadge = async () => {
+    try {
+      const token = await encodeTreeToHash(doc);
+      const shareUrl = `https://arboroute.vercel.app/studio#tree=${token}`;
+      const badgeMd = generateReadmeBadgeMarkdown(doc.name, shareUrl);
+      await navigator.clipboard.writeText(badgeMd);
+      showToast(t.studio.toast.readmeBadgeCopied);
     } catch {
       // ignore clipboard errors
     }
@@ -1480,6 +1496,7 @@ export function StudioWorkspace() {
         onOpenAdd={(kind) => setModalRequest({ kind })}
         onOpenImportExport={() => setIoModalOpen(true)}
         onShare={() => void handleShareLink()}
+        onCopyReadmeBadge={() => void handleCopyReadmeBadge()}
         onDuplicateWorkspace={handleDuplicateWorkspace}
         onDownloadSvg={handleDownloadSvg}
         onDownloadPng={() => void handleDownloadPng()}

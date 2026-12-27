@@ -45,6 +45,10 @@ import {
   parseOpenApiToApiTree,
   SAMPLE_OPENAPI_SPEC,
 } from "@/lib/openapi";
+import {
+  encodeTreeToHash,
+  generateReadmeBadgeMarkdown,
+} from "@/lib/share";
 import { generateTypeScriptTypes } from "@/lib/snippets";
 import type { ApiTreeDocument } from "@/types/apitree";
 
@@ -70,6 +74,7 @@ export function ImportExportModal({
   const [openApiFormat, setOpenApiFormat] = useState<"json" | "yaml">("json");
   const [pngBusy, setPngBusy] = useState(false);
   const [pngError, setPngError] = useState<string | null>(null);
+  const [readmeBadge, setReadmeBadge] = useState<string>("");
   const [preview, setPreview] = useState<{
     kind: DetectedKind;
     doc: ApiTreeDocument;
@@ -92,6 +97,23 @@ export function ImportExportModal({
   const tsTypesExport = useMemo(() => generateTypeScriptTypes(doc), [doc]);
   const mermaidExport = useMemo(() => exportApiTreeToMermaid(doc), [doc]);
   const markdownExport = useMemo(() => exportApiTreeToMarkdown(doc), [doc]);
+
+  useEffect(() => {
+    if (tab !== "markdown") return;
+    let active = true;
+    void encodeTreeToHash(doc)
+      .then((token) => {
+        if (!active) return;
+        const shareUrl = `https://arboroute.vercel.app/studio#tree=${token}`;
+        setReadmeBadge(generateReadmeBadgeMarkdown(doc.name, shareUrl));
+      })
+      .catch(() => {
+        if (active) setReadmeBadge("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [doc, tab]);
 
   const parseText = (text: string) => {
     setError(null);
@@ -614,6 +636,32 @@ export function ImportExportModal({
 
           {tab === "markdown" && (
             <div className="space-y-3">
+              {readmeBadge && (
+                <div className="space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/8 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-sky-900 dark:text-sky-200">
+                      {t.studio.io.readmeBadgeHint}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy("badge", readmeBadge)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-sky-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-sky-400"
+                    >
+                      {copiedKey === "badge" ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      {copiedKey === "badge"
+                        ? t.studio.io.copiedReadmeBadge
+                        : t.studio.io.copyReadmeBadge}
+                    </button>
+                  </div>
+                  <code className="block overflow-x-auto rounded-lg bg-slate-950 px-2.5 py-1.5 font-mono text-[10px] text-sky-300">
+                    {readmeBadge}
+                  </code>
+                </div>
+              )}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
