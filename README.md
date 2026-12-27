@@ -8,6 +8,8 @@ Open-source interactive visualizer for **API branches**, **endpoint purposes & d
 
 Map your company's or your own services in one place: see which endpoint calls or triggers another, what each route does, spot deprecated endpoints still in active use, and know exactly which web, mobile, worker, or partner projects break before shipping a change.
 
+- **Live Demo:** https://apitree.vercel.app
+- **Studio:** https://apitree.vercel.app/studio
 - **Repository:** https://github.com/israerendilmen/apitree
 - **License:** Apache-2.0 (see [LICENSE](./LICENSE) & [NOTICE](./NOTICE))
 - **Stack:** Next.js (App Router), React, TypeScript, Tailwind CSS v4, Vercel Analytics & Speed Insights
