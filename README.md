@@ -8,8 +8,8 @@ Open-source interactive visualizer for **API branches**, **endpoint purposes & d
 
 Map your company's or your own services in one place: see which endpoint calls or triggers another, what each route does, spot deprecated endpoints still in active use, diff breaking changes before release, copy ready-to-run client snippets, and know exactly which web, mobile, worker, or partner projects are affected.
 
-- **Live Demo:** https://apitree.vercel.app
-- **Studio:** https://apitree.vercel.app/studio
+- **Live Demo:** https://arboroute.vercel.app
+- **Studio:** https://arboroute.vercel.app/studio
 - **Repository:** https://github.com/israerendilmen/arboroute
 - **License:** Apache-2.0 (see [LICENSE](./LICENSE) & [NOTICE](./NOTICE))
 - **Security:** See [SECURITY.md](./SECURITY.md)

@@ -5,7 +5,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "description": "Open-source interactive visualizer for API branches, endpoint dependencies, and connected project impact.",
-  "homepage": "https://apitree.vercel.app",
+  "homepage": "https://arboroute.vercel.app",
   "repository": {
     "type": "git",
     "url": "https://github.com/israerendilmen/arboroute.git"

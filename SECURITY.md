@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-ArboRoute is actively developed on the `main` branch. Security fixes are released directly to the latest version deployed at [https://apitree.vercel.app](https://apitree.vercel.app).
+ArboRoute is actively developed on the `main` branch. Security fixes are released directly to the latest version deployed at [https://arboroute.vercel.app](https://arboroute.vercel.app).
 
 ## Security Architecture
 

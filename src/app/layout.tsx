@@ -19,7 +19,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://apitree.vercel.app"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://arboroute.vercel.app"
   ),
   title: {
     default: "ArboRoute — Interactive API Branch & Dependency Visualizer",
