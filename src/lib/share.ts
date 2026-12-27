@@ -62,12 +62,13 @@ export async function encodeTreeToHash(doc: ApiTreeDocument): Promise<string> {
     try {
       const cs = new CompressionStream("deflate-raw");
       const writer = cs.writable.getWriter();
-      writer.write(rawBytes);
-      writer.close();
-      const compressed = await readStreamWithLimit(
-        cs.readable,
-        MAX_DECOMPRESSED_BYTES
-      );
+      const writePromise = writer
+        .write(rawBytes)
+        .then(() => writer.close());
+      const [compressed] = await Promise.all([
+        readStreamWithLimit(cs.readable, MAX_DECOMPRESSED_BYTES),
+        writePromise,
+      ]);
       return `z.${bytesToBase64Url(compressed)}`;
     } catch {
       // Fallback to uncompressed token below
@@ -93,9 +94,17 @@ export async function decodeTreeFromHash(
       const ds = new DecompressionStream("deflate-raw");
       const writer = ds.writable.getWriter();
       const copy = new Uint8Array(compressed);
-      writer.write(copy);
-      writer.close();
-      jsonBytes = await readStreamWithLimit(ds.readable, MAX_DECOMPRESSED_BYTES);
+      const writePromise = writer
+        .write(copy)
+        .then(() => writer.close())
+        .catch(() => {
+          // Stream failure will be reported by readStreamWithLimit
+        });
+      const [decompressed] = await Promise.all([
+        readStreamWithLimit(ds.readable, MAX_DECOMPRESSED_BYTES),
+        writePromise,
+      ]);
+      jsonBytes = decompressed;
     } else if (token.startsWith("u.")) {
       jsonBytes = base64UrlToBytes(token.slice(2));
       if (jsonBytes.byteLength > MAX_DECOMPRESSED_BYTES) return null;

@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="./public/brand/apitree-banner.png" alt="ApiTree — Interactive API Branch & Dependency Visualizer" width="100%" />
+</p>
+
 # ApiTree
 
-Open-source interactive visualizer for **API branches**, **endpoint purposes & dependencies**, and **connected project impact**.
+Open-source interactive visualizer for **API branches**, **endpoint purposes & dependencies**, **architecture health audits**, and **connected project impact**.
 
-Map your company's or your own services in one place: see which endpoint calls or triggers another, what each route does, and exactly which web, mobile, worker, or partner projects break when an endpoint changes.
+Map your company's or your own services in one place: see which endpoint calls or triggers another, what each route does, spot deprecated endpoints still in active use, and know exactly which web, mobile, worker, or partner projects break before shipping a change.
 
 - **Repository:** https://github.com/israerendilmen/apitree
 - **License:** MIT
@@ -10,13 +14,26 @@ Map your company's or your own services in one place: see which endpoint calls o
 
 ## Features
 
-- **3-Zone Interactive Topology Canvas (`/studio`)** — Visualize API Services, nested Endpoint Branches, inter-endpoint dependencies (`calls`, `triggers`, `authenticates`, `reads-from`, `publishes`), and Connected Projects with pan, zoom, fit-to-view, and click-to-highlight blast radius.
-- **Branch List & Project Matrix Views** — Inspect routes as a collapsible tree grouped by service or toggle project-to-endpoint connections directly in a matrix that highlights deprecated endpoints still in use.
-- **Full Endpoint Inspector** — View method, status, auth type, rate limit, latency, notes, clickable upstream/downstream dependencies, connected projects checklist, and copyable request/response JSON examples.
-- **OpenAPI 3.x / Swagger Import & Exports** — Import OpenAPI 3.0/3.1 or Swagger 2.0 JSON (or native ApiTree JSON) directly in the browser. Export as portable JSON or Mermaid `flowchart LR` diagrams for READMEs and docs.
-- **Local-First & Zero Backend** — Everything runs client-side with automatic `localStorage` persistence. Includes 3 built-in architecture presets (**Acme Commerce Cloud**, **PulsePay Payments API**, **NovaAI Platform**).
-- **Bilingual & Themeable** — Full English (`EN`) and Turkish (`TR`) interface with Light and Dark modes.
+- **3-Zone Interactive Topology Canvas (`/studio`)** — Visualize API Services, nested Endpoint Branches, inter-endpoint dependencies (`calls`, `triggers`, `authenticates`, `reads-from`, `publishes`), and Connected Projects with pan, zoom, fit-to-view, interactive relation-filter legend, and click-to-highlight blast radius.
+- **Branch List & Project Matrix Views** — Inspect routes as a collapsible hierarchy grouped by service or toggle project-to-endpoint connections directly in a matrix that flags deprecated endpoints still consumed by active apps.
+- **Architecture Health Audit & Breaking-Change Simulator** — Real-time `0–100` score & letter grade (`A–F`) with automated checks for deprecated routes in use, circular dependencies, unauthenticated mutations, high synchronous latency chains, orphan endpoints, and missing rate limits. Generate and copy ready-to-paste **Migration Checklist (Markdown)** reports for any route.
+- **Power-User Studio Workflow** — `⌘K` / `Ctrl+K` Command Palette, full **Undo / Redo** history (`⌘Z` / `⌘⇧Z`), multi-workspace local persistence with inline renaming, and zero-backend **Shareable URLs** (`#tree=...` deflate-compressed snapshots).
+- **Rich Inspector & Payload Authoring** — View and edit method, status, auth, rate limit, latency, notes, clickable upstream/downstream dependencies, execution/latency call trace, connected projects checklist, and copyable request/response JSON examples.
+- **Multi-Format Import & Export**
+  - **Import:** OpenAPI 3.0/3.1 JSON, Swagger 2.0 JSON, **Postman Collection v2.1 JSON**, **cURL command(s)**, or native ApiTree JSON.
+  - **Export:** ApiTree JSON, **OpenAPI 3.1 JSON**, **Mermaid `flowchart LR`**, and full **Markdown Architecture Catalog (`API_ARCHITECTURE.md`)**.
+- **Bilingual & Themeable** — Complete English (`EN`) and Turkish (`TR`) interface with Light and Dark modes.
 - **Vercel Observability Ready** — Pre-wired with `@vercel/analytics` and `@vercel/speed-insights`.
+
+## Keyboard Shortcuts (Studio)
+
+| Shortcut | Action |
+| :--- | :--- |
+| `⌘K` / `Ctrl+K` | Open Command Palette |
+| `/` | Focus endpoint search |
+| `⌘Z` / `Ctrl+Z` | Undo last edit |
+| `⌘⇧Z` / `Ctrl+Y` | Redo edit |
+| `Esc` | Close menus / dialogs |
 
 ## Local Development
 

@@ -270,22 +270,22 @@ export const dictionaries: Record<Locale, Dictionary> = {
         {
           title: "Branch & Dependency Topology",
           description:
-            "Organize services on the left, nested endpoint branches in the middle, and dependency arcs for calls, triggers, auth checks, and async events.",
+            "Organize services on the left, nested endpoint branches in the middle, and interactive relation arcs for calls, triggers, auth checks, and async events.",
         },
         {
-          title: "Instant Project Impact Audit",
+          title: "Health Audit & Breaking-Change Simulator",
           description:
-            "Click any endpoint to highlight upstream callers, downstream targets, and every web, mobile, worker, or partner project affected by a change.",
+            "Automatically catch deprecated routes still used by projects, circular dependencies, unauthenticated mutations, and slow sync chains — then copy a migration checklist.",
         },
         {
-          title: "OpenAPI 3.x Import & Mermaid Export",
+          title: "OpenAPI, Postman & cURL Import / Export",
           description:
-            "Drop in an OpenAPI 3.0/3.1 or Swagger 2.0 JSON spec to build a tree instantly, then export portable JSON or Mermaid diagrams for your README.",
+            "Import OpenAPI 3.0/3.1, Swagger 2.0, Postman v2.1 collections, or raw cURL commands. Export portable ApiTree JSON, OpenAPI 3.1, Mermaid, or Markdown catalogs.",
         },
         {
-          title: "Local-First & Vercel Ready",
+          title: "Cmd+K Palette, Undo/Redo & Shareable URLs",
           description:
-            "Your architecture stays in your browser with automatic localStorage persistence. Fork, self-host, or deploy to Vercel in one click.",
+            "Work locally with multi-workspace storage, full Undo/Redo history, instant Cmd+K navigation, and zero-backend compressed share links.",
         },
       ],
       howTitle: "How ApiTree works",
@@ -576,22 +576,22 @@ export const dictionaries: Record<Locale, Dictionary> = {
         {
           title: "Dal ve Bağımlılık Topolojisi",
           description:
-            "Solda servisler, ortada iç içe uç dalları; çağrı, tetikleme, kimlik doğrulama ve asenkron olay akışları için okunabilir bağlantı eğrileri.",
+            "Solda servisler, ortada iç içe uç dalları; çağrı, tetikleme, kimlik doğrulama ve asenkron olay akışları için filtrelenebilir bağlantı eğrileri.",
         },
         {
-          title: "Anında Proje Etki Analizi",
+          title: "Sağlık Denetimi ve Kırıcı Değişiklik Simülatörü",
           description:
-            "Herhangi bir uca tıkla; üst çağıranları, alt bağımlılıkları ve bu ucu kullanan tüm web, mobil, worker veya partner projelerini anında vurgula.",
+            "Hâlâ kullanılan deprecated uçları, döngüsel bağımlılıkları, korumasız yazma uçlarını ve yavaş senkron zincirleri otomatik yakala; geçiş listesi kopyala.",
         },
         {
-          title: "OpenAPI 3.x İçe Aktarım & Mermaid",
+          title: "OpenAPI, Postman ve cURL İçe / Dışa Aktarma",
           description:
-            "OpenAPI 3.0/3.1 veya Swagger 2.0 JSON şemanı yükleyip ağacı otomatik oluştur; ardından JSON ya da README için Mermaid diyagramı dışa aktar.",
+            "OpenAPI 3.0/3.1, Swagger 2.0, Postman v2.1 koleksiyonu veya cURL komutlarını içe aktar. JSON, OpenAPI 3.1, Mermaid ve Markdown katalog dışa aktar.",
         },
         {
-          title: "Yerel Öncelikli & Vercel Hazır",
+          title: "Cmd+K Paleti, Geri/İleri Al ve Paylaşım Linki",
           description:
-            "Verilerin tarayıcıda localStorage ile otomatik saklanır. Forkla, kendi ortamında çalıştır ya da tek tıkla Vercel'de yayınla.",
+            "Çoklu çalışma alanı, tam Geri/İleri Al geçmişi, hızlı Cmd+K komut paleti ve sunucusuz sıkıştırılmış paylaşım bağlantılarıyla tarayıcıda çalış.",
         },
       ],
       howTitle: "ApiTree nasıl çalışır?",

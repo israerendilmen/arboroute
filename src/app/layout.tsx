@@ -18,6 +18,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://apitree.vercel.app"
+  ),
   title: {
     default: "ApiTree — Interactive API Branch & Dependency Visualizer",
     template: "%s · ApiTree",
