@@ -1,3 +1,4 @@
+import YAML from "yaml";
 import {
   PROJECT_COLORS,
   SERVICE_COLORS,
@@ -7,6 +8,11 @@ import {
   type AuthType,
   type HttpMethod,
 } from "../types/apitree.ts";
+import {
+  createUniqueId,
+  sanitizeBaseUrl,
+  sanitizeText,
+} from "./security.ts";
 
 interface PostmanAuth {
   type?: string;
@@ -102,7 +108,7 @@ function normalizePath(rawPath: string): string {
   path = path.replace(/\/:([a-zA-Z0-9_]+)/g, "/{$1}");
   if (!path.startsWith("/")) path = `/${path}`;
   path = path.replace(/\/{2,}/g, "/");
-  return path || "/";
+  return sanitizeText(path, 512) || "/";
 }
 
 function extractPostmanUrl(url?: string | PostmanUrl): {
@@ -115,7 +121,7 @@ function extractPostmanUrl(url?: string | PostmanUrl): {
     try {
       const parsed = new URL(clean);
       return {
-        baseUrl: `${parsed.protocol}//${parsed.host}`,
+        baseUrl: sanitizeBaseUrl(`${parsed.protocol}//${parsed.host}`),
         path: normalizePath(parsed.pathname),
       };
     } catch {
@@ -123,9 +129,11 @@ function extractPostmanUrl(url?: string | PostmanUrl): {
     }
   }
   const hostStr = Array.isArray(url.host) ? url.host.join(".") : url.host ?? "";
-  const protocol = url.protocol || "https";
+  const protocol = url.protocol === "http" ? "http" : "https";
   const cleanHost = hostStr.replace(/\{\{[^}]+\}\}/g, "api.example.com");
-  const baseUrl = cleanHost ? `${protocol}://${cleanHost}` : "https://api.example.com";
+  const baseUrl = cleanHost
+    ? sanitizeBaseUrl(`${protocol}://${cleanHost}`)
+    : "https://api.example.com";
   const rawPath = Array.isArray(url.path) ? `/${url.path.join("/")}` : url.path ?? "/";
   if (!url.path && url.raw) {
     return extractPostmanUrl(url.raw);
@@ -157,8 +165,27 @@ function extractDescription(
   desc?: string | { content?: string }
 ): string {
   if (!desc) return "";
-  if (typeof desc === "string") return desc.trim();
-  return desc.content?.trim() ?? "";
+  if (typeof desc === "string") return sanitizeText(desc, 1000);
+  return sanitizeText(desc.content, 1000);
+}
+
+/**
+ * Parse JSON or YAML spec text into an unknown JS value.
+ * Fast-paths JSON and falls back to YAML.parse (with safe schema defaults).
+ */
+export function parseStructuredSpecText(text: string): unknown {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    throw new Error("Input is empty.");
+  }
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    return JSON.parse(trimmed);
+  }
+  const parsed = YAML.parse(trimmed, { maxAliasCount: 50 });
+  if (parsed === null || typeof parsed !== "object") {
+    throw new Error("Expected a valid JSON or YAML object.");
+  }
+  return parsed;
 }
 
 export function isPostmanCollection(input: unknown): boolean {
@@ -178,16 +205,18 @@ export function parsePostmanToApiTree(input: unknown): ApiTreeDocument {
   const services: ApiService[] = [];
   const serviceMap = new Map<string, ApiService>();
   const endpoints: ApiEndpoint[] = [];
+  const usedIds = new Set<string>();
 
   const getOrCreateService = (name: string, baseUrl: string, desc = ""): ApiService => {
-    const key = makeSlug(name);
+    const safeName = sanitizeText(name, 120) || "General";
+    const key = makeSlug(safeName);
     let svc = serviceMap.get(key);
     if (!svc) {
       svc = {
         id: `svc-${key}`,
-        name,
-        baseUrl,
-        description: desc || `Requests grouped under "${name}".`,
+        name: safeName,
+        baseUrl: sanitizeBaseUrl(baseUrl),
+        description: sanitizeText(desc, 400) || `Requests grouped under "${safeName}".`,
         color: SERVICE_COLORS[services.length % SERVICE_COLORS.length],
       };
       serviceMap.set(key, svc);
@@ -208,7 +237,7 @@ export function parsePostmanToApiTree(input: unknown): ApiTreeDocument {
       const method: HttpMethod = VALID_HTTP.has(rawMethod) ? rawMethod : "GET";
       const { baseUrl, path } = extractPostmanUrl(req.url);
       const svc = getOrCreateService(folderName, baseUrl, folderDesc);
-      const epId = `ep-${makeSlug(`${method}-${path}-${endpoints.length}`)}`;
+      const epId = createUniqueId(`ep-${makeSlug(`${method}-${path}`)}`, usedIds);
 
       endpoints.push({
         id: epId,
@@ -216,17 +245,17 @@ export function parsePostmanToApiTree(input: unknown): ApiTreeDocument {
         parentId: null,
         method,
         path,
-        name: item.name?.trim() || `${method} ${path}`,
+        name: sanitizeText(item.name, 160) || `${method} ${path}`,
         summary: extractDescription(req.description),
         status: "active",
         auth: mapPostmanAuth(req, col.auth),
-        requestExample: req.body?.raw?.trim() || undefined,
-        responseExample: item.response?.[0]?.body?.trim() || undefined,
+        requestExample: sanitizeText(req.body?.raw, 8000) || undefined,
+        responseExample: sanitizeText(item.response?.[0]?.body, 8000) || undefined,
       });
     }
   };
 
-  const colName = col.info?.name?.trim() || "Postman Collection";
+  const colName = sanitizeText(col.info?.name, 160) || "Postman Collection";
   walkItems(col.item ?? [], "General");
   inferParentHierarchy(endpoints);
 
@@ -302,7 +331,6 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
     throw new Error("No cURL command detected in input.");
   }
 
-  // Split into individual curl command blocks
   const joined = rawText.replace(/\\\r?\n/g, " ");
   const chunks = joined
     .split(/(?:^|\n)\s*(?=curl\s+)/i)
@@ -311,6 +339,7 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
 
   const serviceByHost = new Map<string, ApiService>();
   const endpoints: ApiEndpoint[] = [];
+  const usedIds = new Set<string>();
 
   for (const chunk of chunks) {
     const tokens = tokenizeShell(chunk);
@@ -357,8 +386,9 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
     let path = "/";
     try {
       const u = new URL(urlStr);
-      baseUrl = `${u.protocol}//${u.host}`;
-      hostLabel = u.host;
+      if (u.protocol !== "http:" && u.protocol !== "https:") continue;
+      baseUrl = sanitizeBaseUrl(`${u.protocol}//${u.host}`);
+      hostLabel = sanitizeText(u.host, 120) || "Imported Service";
       path = normalizePath(u.pathname);
     } catch {
       path = normalizePath(urlStr);
@@ -381,14 +411,14 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
     let formattedBody: string | undefined;
     if (body) {
       try {
-        formattedBody = JSON.stringify(JSON.parse(body), null, 2);
+        formattedBody = sanitizeText(JSON.stringify(JSON.parse(body), null, 2), 8000);
       } catch {
-        formattedBody = body;
+        formattedBody = sanitizeText(body, 8000);
       }
     }
 
     endpoints.push({
-      id: `ep-${makeSlug(`${finalMethod}-${path}-${endpoints.length}`)}`,
+      id: createUniqueId(`ep-${makeSlug(`${finalMethod}-${path}`)}`, usedIds),
       serviceId: svc.id,
       parentId: null,
       method: finalMethod,
@@ -408,7 +438,7 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
   inferParentHierarchy(endpoints);
 
   return {
-    id: `curl-import-${Date.now()}`,
+    id: createUniqueId("curl-import"),
     name: "cURL Imported API",
     version: "1.0.0",
     description: `Generated from ${endpoints.length} cURL command(s).`,
@@ -430,6 +460,190 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
   };
 }
 
+// --- GraphQL SDL Importer ---
+
+export function isGraphQlSdl(text: string): boolean {
+  return /\btype\s+(?:Query|Mutation|Subscription)\s*\{/m.test(text);
+}
+
+interface ParsedGqlField {
+  name: string;
+  args: string;
+  returnType: string;
+  description: string;
+}
+
+function parseGraphQlBlockFields(blockBody: string): ParsedGqlField[] {
+  const fields: ParsedGqlField[] = [];
+  const lines = blockBody.split(/\r?\n/);
+  let pendingDesc: string[] = [];
+  let inBlockComment = false;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (line.startsWith('"""')) {
+      const rest = line.slice(3);
+      if (rest.includes('"""')) {
+        const inline = rest.slice(0, rest.indexOf('"""')).trim();
+        if (inline) pendingDesc.push(inline);
+      } else {
+        inBlockComment = !inBlockComment;
+        if (rest.trim()) pendingDesc.push(rest.trim());
+      }
+      continue;
+    }
+
+    if (inBlockComment) {
+      if (line.endsWith('"""')) {
+        const content = line.slice(0, -3).trim();
+        if (content) pendingDesc.push(content);
+        inBlockComment = false;
+      } else {
+        pendingDesc.push(line);
+      }
+      continue;
+    }
+
+    if (line.startsWith("#")) {
+      pendingDesc.push(line.slice(1).trim());
+      continue;
+    }
+
+    const match = line.match(
+      /^([_A-Za-z][_0-9A-Za-z]*)\s*(?:\(([^)]*)\))?\s*:\s*([^#\n]+)/
+    );
+    if (match) {
+      const [, name, args = "", returnType] = match;
+      fields.push({
+        name,
+        args: args.trim(),
+        returnType: returnType.trim(),
+        description: sanitizeText(pendingDesc.join(" "), 800),
+      });
+      pendingDesc = [];
+    }
+  }
+
+  return fields;
+}
+
+export function parseGraphQlSdlToApiTree(
+  sdl: string,
+  fallbackName = "GraphQL API"
+): ApiTreeDocument {
+  if (!isGraphQlSdl(sdl)) {
+    throw new Error(
+      "Input does not contain GraphQL Query, Mutation, or Subscription type definitions."
+    );
+  }
+
+  const rootSpecs: Array<{
+    kind: "Query" | "Mutation" | "Subscription";
+    serviceName: string;
+    method: HttpMethod;
+    color: string;
+    description: string;
+    opKeyword: string;
+  }> = [
+    {
+      kind: "Query",
+      serviceName: "GraphQL Queries",
+      method: "GET",
+      color: SERVICE_COLORS[0],
+      description: "Read operations defined on the Query root type.",
+      opKeyword: "query",
+    },
+    {
+      kind: "Mutation",
+      serviceName: "GraphQL Mutations",
+      method: "POST",
+      color: SERVICE_COLORS[2],
+      description: "Write operations defined on the Mutation root type.",
+      opKeyword: "mutation",
+    },
+    {
+      kind: "Subscription",
+      serviceName: "GraphQL Subscriptions",
+      method: "WS",
+      color: SERVICE_COLORS[5],
+      description: "Realtime event streams defined on the Subscription root type.",
+      opKeyword: "subscription",
+    },
+  ];
+
+  const services: ApiService[] = [];
+  const endpoints: ApiEndpoint[] = [];
+  const usedIds = new Set<string>();
+
+  for (const spec of rootSpecs) {
+    const regex = new RegExp(`\\btype\\s+${spec.kind}\\s*\\{([\\s\\S]*?)\\}`, "g");
+    const fields: ParsedGqlField[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(sdl)) !== null) {
+      fields.push(...parseGraphQlBlockFields(match[1]));
+    }
+    if (fields.length === 0) continue;
+
+    const svcId = `svc-graphql-${spec.kind.toLowerCase()}`;
+    services.push({
+      id: svcId,
+      name: spec.serviceName,
+      baseUrl: "/graphql",
+      description: spec.description,
+      color: spec.color,
+    });
+
+    for (const f of fields) {
+      const signature = f.args ? `(${f.args})` : "";
+      const exampleOp = `${spec.opKeyword} {\n  ${f.name}${f.args ? "(...)" : ""} {\n    id\n  }\n}`;
+      endpoints.push({
+        id: createUniqueId(`ep-gql-${spec.kind.toLowerCase()}-${f.name}`, usedIds),
+        serviceId: svcId,
+        parentId: null,
+        method: spec.method,
+        path: `/graphql/${f.name}`,
+        name: `${f.name}${signature}`,
+        summary:
+          f.description ||
+          `${spec.kind} field returning ${f.returnType}.`,
+        status: "active",
+        auth: spec.kind === "Mutation" ? "bearer" : "none",
+        tags: ["graphql", spec.kind.toLowerCase()],
+        requestExample: exampleOp,
+        responseExample: `// Returns: ${f.returnType}`,
+      });
+    }
+  }
+
+  if (endpoints.length === 0) {
+    throw new Error("No GraphQL fields found inside Query, Mutation, or Subscription blocks.");
+  }
+
+  return {
+    id: createUniqueId("graphql-import"),
+    name: sanitizeText(fallbackName, 160) || "GraphQL API",
+    version: "1.0.0",
+    description: `Imported from GraphQL SDL (${endpoints.length} operations across ${services.length} root types).`,
+    updatedAt: new Date().toISOString().slice(0, 10),
+    services,
+    endpoints,
+    edges: [],
+    projects: [
+      {
+        id: "prj-graphql-client",
+        name: "GraphQL Client",
+        type: "web",
+        environment: "production",
+        description: "Default consumer project linked to imported GraphQL operations.",
+        color: PROJECT_COLORS[1],
+        endpointIds: endpoints.slice(0, 15).map((e) => e.id),
+      },
+    ],
+  };
+}
+
 export const SAMPLE_CURL_COMMANDS = `curl -X GET "https://api.acme-demo.dev/v1/users" \\
   -H "Authorization: Bearer eyJhbGciOi..."
 
@@ -444,3 +658,22 @@ curl -X POST "https://api.acme-demo.dev/v1/orders" \\
 curl -X POST "https://hooks.acme-demo.dev/v1/events/notify" \\
   -H "x-api-key: demo_key" \\
   -d '{"event":"order.created"}'`;
+
+export const SAMPLE_GRAPHQL_SDL = `type Query {
+  # Fetch the currently authenticated user profile
+  me: User!
+  """List paginated workspace projects"""
+  projects(limit: Int, cursor: String): [Project!]!
+  project(id: ID!): Project
+}
+
+type Mutation {
+  # Create a new API project workspace
+  createProject(name: String!, visibility: String): Project!
+  archiveProject(id: ID!): Boolean!
+}
+
+type Subscription {
+  # Streams real-time deployment status updates
+  deploymentUpdated(projectId: ID!): DeploymentEvent!
+}`;

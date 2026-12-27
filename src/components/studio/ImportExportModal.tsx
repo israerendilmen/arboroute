@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import {
+  Braces,
   Check,
   Copy,
   Download,
@@ -13,8 +14,9 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import {
-  exportApiTreeToOpenApi,
   exportApiTreeToMarkdown,
+  exportApiTreeToOpenApi,
+  exportApiTreeToSvg,
 } from "@/lib/exporters";
 import {
   exportApiTreeToMermaid,
@@ -23,10 +25,14 @@ import {
 } from "@/lib/graph";
 import {
   isCurlInput,
+  isGraphQlSdl,
   isPostmanCollection,
   parseCurlCommandsToApiTree,
+  parseGraphQlSdlToApiTree,
   parsePostmanToApiTree,
+  parseStructuredSpecText,
   SAMPLE_CURL_COMMANDS,
+  SAMPLE_GRAPHQL_SDL,
 } from "@/lib/importers";
 import {
   isOpenApiSpec,
@@ -35,8 +41,8 @@ import {
 } from "@/lib/openapi";
 import type { ApiTreeDocument } from "@/types/apitree";
 
-type IoTab = "import" | "json" | "openapi" | "mermaid" | "markdown";
-type DetectedKind = "openapi" | "postman" | "curl" | "native";
+type IoTab = "import" | "json" | "openapi" | "svg" | "mermaid" | "markdown";
+type DetectedKind = "openapi" | "postman" | "graphql" | "curl" | "native";
 
 interface ImportExportModalProps {
   document: ApiTreeDocument;
@@ -49,10 +55,11 @@ export function ImportExportModal({
   onImport,
   onClose,
 }: ImportExportModalProps) {
-  const { t } = useApp();
+  const { t, theme } = useApp();
   const [tab, setTab] = useState<IoTab>("import");
   const [rawInput, setRawInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [svgTheme, setSvgTheme] = useState<"dark" | "light">(theme);
   const [preview, setPreview] = useState<{
     kind: DetectedKind;
     doc: ApiTreeDocument;
@@ -62,6 +69,7 @@ export function ImportExportModal({
 
   const jsonExport = useMemo(() => JSON.stringify(doc, null, 2), [doc]);
   const openApiExport = useMemo(() => exportApiTreeToOpenApi(doc), [doc]);
+  const svgExport = useMemo(() => exportApiTreeToSvg(doc, svgTheme), [doc, svgTheme]);
   const mermaidExport = useMemo(() => exportApiTreeToMermaid(doc), [doc]);
   const markdownExport = useMemo(() => exportApiTreeToMarkdown(doc), [doc]);
 
@@ -74,7 +82,7 @@ export function ImportExportModal({
       return;
     }
 
-    // 1. Detect cURL commands first when not JSON
+    // 1. Detect cURL commands when not JSON
     if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && isCurlInput(trimmed)) {
       try {
         const converted = parseCurlCommandsToApiTree(trimmed);
@@ -85,9 +93,21 @@ export function ImportExportModal({
       return;
     }
 
+    // 2. Detect GraphQL SDL
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && isGraphQlSdl(trimmed)) {
+      try {
+        const converted = parseGraphQlSdlToApiTree(trimmed);
+        setPreview({ kind: "graphql", doc: converted });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.studio.io.invalidJson);
+      }
+      return;
+    }
+
+    // 3. Parse JSON or YAML (OpenAPI / Swagger / Postman / ApiTree)
     let parsed: unknown;
     try {
-      parsed = JSON.parse(trimmed);
+      parsed = parseStructuredSpecText(trimmed);
     } catch {
       setError(t.studio.io.invalidJson);
       return;
@@ -124,6 +144,10 @@ export function ImportExportModal({
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 2_000_000) {
+      setError("File exceeds 2 MB limit.");
+      return;
+    }
     const text = await file.text();
     setRawInput(text);
     parseText(text);
@@ -159,6 +183,8 @@ export function ImportExportModal({
         return t.studio.io.detectedOpenApi;
       case "postman":
         return t.studio.io.detectedPostman;
+      case "graphql":
+        return "Detected GraphQL SDL";
       case "curl":
         return t.studio.io.detectedCurl;
       case "native":
@@ -191,6 +217,7 @@ export function ImportExportModal({
               ["import", t.studio.io.tabImport],
               ["json", t.studio.io.tabJson],
               ["openapi", t.studio.io.tabOpenApi],
+              ["svg", "SVG Vector"],
               ["mermaid", t.studio.io.tabMermaid],
               ["markdown", t.studio.io.tabMarkdown],
             ] as const
@@ -214,7 +241,7 @@ export function ImportExportModal({
           {tab === "import" && (
             <div className="space-y-4">
               <p className="text-slate-600 dark:text-slate-300">
-                {t.studio.io.importHint}
+                Paste OpenAPI 3.0/3.1 (JSON or YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL command(s), or ApiTree JSON — or upload a file.
               </p>
 
               <div className="flex flex-wrap gap-2">
@@ -229,7 +256,7 @@ export function ImportExportModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".json,.txt,application/json,text/plain"
+                  accept=".json,.yaml,.yml,.graphql,.gql,.txt,application/json,text/plain,text/yaml"
                   onChange={handleFile}
                   className="hidden"
                 />
@@ -248,6 +275,17 @@ export function ImportExportModal({
                 <button
                   type="button"
                   onClick={() => {
+                    setRawInput(SAMPLE_GRAPHQL_SDL);
+                    parseText(SAMPLE_GRAPHQL_SDL);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-pink-500/30 bg-pink-500/10 px-3 py-2 font-semibold text-pink-700 hover:bg-pink-500/15 dark:text-pink-300"
+                >
+                  <Braces className="h-3.5 w-3.5" />
+                  Sample GraphQL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setRawInput(SAMPLE_CURL_COMMANDS);
                     parseText(SAMPLE_CURL_COMMANDS);
                   }}
@@ -262,7 +300,7 @@ export function ImportExportModal({
                 rows={9}
                 value={rawInput}
                 onChange={(e) => setRawInput(e.target.value)}
-                placeholder='{ "openapi": "3.1.0", ... }  OR  Postman JSON  OR  curl -X GET "https://api.example.com/v1/users"'
+                placeholder="OpenAPI JSON/YAML  ·  Postman JSON  ·  GraphQL SDL (type Query { ... })  ·  curl ..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none dark:border-slate-700"
               />
 
@@ -371,6 +409,60 @@ export function ImportExportModal({
               </div>
               <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-violet-300 dark:border-slate-800">
                 {openApiExport}
+              </pre>
+            </div>
+          )}
+
+          {tab === "svg" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-900">
+                  {(["dark", "light"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setSvgTheme(m)}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        svgTheme === m
+                          ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopy("svg", svgExport)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    {copiedKey === "svg" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedKey === "svg" ? t.studio.io.copied : t.studio.io.copyCode}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleDownload(
+                        svgExport,
+                        `apitree-${slug}.svg`,
+                        "image/svg+xml"
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download SVG
+                  </button>
+                </div>
+              </div>
+              <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[10.5px] leading-relaxed text-cyan-300 dark:border-slate-800">
+                {svgExport}
               </pre>
             </div>
           )}
