@@ -30,7 +30,7 @@ import { GITHUB_REPO_URL } from "@/lib/constants";
 import { computeImpactAnalysis } from "@/lib/graph";
 import type { SelectionTarget } from "@/types/apitree";
 
-const CLONE_CMD = `git clone ${GITHUB_REPO_URL}.git\ncd apitree\nnpm install && npm run dev`;
+const CLONE_CMD = `git clone ${GITHUB_REPO_URL}.git\ncd arboroute\nnpm install && npm run dev`;
 
 const SUPPORTED_FORMATS = [
   "OpenAPI 3.x JSON",

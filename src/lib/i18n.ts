@@ -418,7 +418,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         {
           title: "OpenAPI, Postman & cURL Import / Export",
           description:
-            "Import OpenAPI 3.0/3.1, Swagger 2.0, Postman v2.1 collections, or raw cURL commands. Export portable ApiTree JSON, OpenAPI 3.1, Mermaid, or Markdown catalogs.",
+            "Import OpenAPI 3.0/3.1, Swagger 2.0, Postman v2.1 collections, or raw cURL commands. Export portable ArboRoute JSON, OpenAPI 3.1, Mermaid, or Markdown catalogs.",
         },
         {
           title: "Cmd+K Palette, Undo/Redo & Shareable URLs",
@@ -426,7 +426,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
             "Work locally with multi-workspace storage, full Undo/Redo history, instant Cmd+K navigation, and zero-backend compressed share links.",
         },
       ],
-      howTitle: "How ApiTree works",
+      howTitle: "How ArboRoute works",
       steps: [
         {
           title: "Import or define",
@@ -446,7 +446,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       ],
       ossTitle: "Open source & built to be forked",
       ossSubtitle:
-        "Run ApiTree locally in seconds or deploy your own team instance on Vercel with built-in Web Analytics and Speed Insights.",
+        "Run ArboRoute locally in seconds or deploy your own team instance on Vercel with built-in Web Analytics and Speed Insights.",
       ossCloneLabel: "Run locally",
       ossBadge: "Apache-2.0 Licensed · Next.js + TypeScript",
       footerNote: "Open-source API branch & dependency visualizer.",
@@ -535,7 +535,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         deprecatedBadge: "deprecated",
         addFirstService: "Add Service",
         importSpec: "Import Spec",
-        dropFilePrompt: "Drop an OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL, or ApiTree JSON file to import",
+        dropFilePrompt: "Drop an OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL, or ArboRoute JSON file to import",
       },
       tree: {
         empty: "No endpoints match your current filters.",
@@ -595,10 +595,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
         pasteBaseline: "Paste baseline spec",
         usingPasted: "Using pasted spec",
         pastePlaceholder:
-          "Paste baseline OpenAPI JSON/YAML, Postman JSON, GraphQL SDL, cURL, or ApiTree JSON...",
+          "Paste baseline OpenAPI JSON/YAML, Postman JSON, GraphQL SDL, cURL, or ArboRoute JSON...",
         compareButton: "Compare pasted baseline",
         parseEmpty:
-          "Paste a baseline OpenAPI JSON/YAML, Postman, GraphQL, cURL, or ApiTree JSON spec.",
+          "Paste a baseline OpenAPI JSON/YAML, Postman, GraphQL, cURL, or ArboRoute JSON spec.",
         parseError: "Could not parse baseline spec.",
         breaking: "Breaking",
         warnings: "Warnings",
@@ -759,14 +759,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       io: {
         title: "Import & Export",
         tabImport: "Import",
-        tabJson: "ApiTree JSON",
+        tabJson: "ArboRoute JSON",
         tabOpenApi: "OpenAPI 3.1",
         tabSvg: "SVG / PNG",
         tabTypes: "TS Types",
         tabMermaid: "Mermaid",
         tabMarkdown: "Markdown",
         importHint:
-          "Paste OpenAPI 3.0/3.1 (JSON or YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL command(s), or ApiTree JSON — or upload a file.",
+          "Paste OpenAPI 3.0/3.1 (JSON or YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL command(s), or ArboRoute JSON — or upload a file.",
         uploadFile: "Upload file",
         loadSample: "Sample OpenAPI",
         loadSampleGraphql: "Sample GraphQL",
@@ -777,7 +777,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         detectedPostman: "Detected Postman Collection",
         detectedGraphql: "Detected GraphQL SDL",
         detectedCurl: "Detected cURL command(s)",
-        detectedNative: "Detected ApiTree document",
+        detectedNative: "Detected ArboRoute document",
         invalidJson: "Invalid JSON/YAML, GraphQL SDL, or unrecognized cURL input.",
         fileTooLarge: "File exceeds 2 MB limit.",
         downloadJson: "Download JSON",
@@ -875,7 +875,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
             "Çoklu çalışma alanı, tam Geri/İleri Al geçmişi, hızlı Cmd+K komut paleti ve sunucusuz sıkıştırılmış paylaşım bağlantılarıyla tarayıcıda çalış.",
         },
       ],
-      howTitle: "ApiTree nasıl çalışır?",
+      howTitle: "ArboRoute nasıl çalışır?",
       steps: [
         {
           title: "İçe aktar veya tanımla",
@@ -895,7 +895,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       ],
       ossTitle: "Açık kaynak ve geliştirilmeye hazır",
       ossSubtitle:
-        "ApiTree'yi saniyeler içinde yerelde çalıştır ya da yerleşik Vercel Analytics ve Speed Insights ile kendi ekibin için yayınla.",
+        "ArboRoute'u saniyeler içinde yerelde çalıştır ya da yerleşik Vercel Analytics ve Speed Insights ile kendi ekibin için yayınla.",
       ossCloneLabel: "Yerelde çalıştır",
       ossBadge: "Apache-2.0 Lisanslı · Next.js + TypeScript",
       footerNote: "Açık kaynak API dal ve bağımlılık görselleştiricisi.",
@@ -984,7 +984,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         deprecatedBadge: "kullanımdan kalktı",
         addFirstService: "Servis Ekle",
         importSpec: "Şema İçe Aktar",
-        dropFilePrompt: "İçe aktarmak için OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL veya ApiTree JSON dosyası bırak",
+        dropFilePrompt: "İçe aktarmak için OpenAPI JSON/YAML, Postman, GraphQL SDL, cURL veya ArboRoute JSON dosyası bırak",
       },
       tree: {
         empty: "Filtrelerle eşleşen uç bulunamadı.",
@@ -1044,10 +1044,10 @@ export const dictionaries: Record<Locale, Dictionary> = {
         pasteBaseline: "Temel şema yapıştır",
         usingPasted: "Yapıştırılan şema aktif",
         pastePlaceholder:
-          "Temel OpenAPI JSON/YAML, Postman JSON, GraphQL SDL, cURL veya ApiTree JSON yapıştır...",
+          "Temel OpenAPI JSON/YAML, Postman JSON, GraphQL SDL, cURL veya ArboRoute JSON yapıştır...",
         compareButton: "Yapıştırılan şemayla kıyasla",
         parseEmpty:
-          "OpenAPI JSON/YAML, Postman, GraphQL, cURL veya ApiTree JSON şeması yapıştır.",
+          "OpenAPI JSON/YAML, Postman, GraphQL, cURL veya ArboRoute JSON şeması yapıştır.",
         parseError: "Temel şema ayrıştırılamadı.",
         breaking: "Kırıcı",
         warnings: "Uyarı",
@@ -1208,14 +1208,14 @@ export const dictionaries: Record<Locale, Dictionary> = {
       io: {
         title: "İçe ve Dışa Aktar",
         tabImport: "İçe Aktar",
-        tabJson: "ApiTree JSON",
+        tabJson: "ArboRoute JSON",
         tabOpenApi: "OpenAPI 3.1",
         tabSvg: "SVG / PNG",
         tabTypes: "TS Tipleri",
         tabMermaid: "Mermaid",
         tabMarkdown: "Markdown",
         importHint:
-          "OpenAPI 3.0/3.1 (JSON veya YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL komutu veya ApiTree JSON yapıştır — ya da dosya yükle.",
+          "OpenAPI 3.0/3.1 (JSON veya YAML), Swagger 2.0, Postman v2.1 JSON, GraphQL SDL, cURL komutu veya ArboRoute JSON yapıştır — ya da dosya yükle.",
         uploadFile: "Dosya yükle",
         loadSample: "Örnek OpenAPI",
         loadSampleGraphql: "Örnek GraphQL",
@@ -1226,7 +1226,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         detectedPostman: "Postman Collection algılandı",
         detectedGraphql: "GraphQL SDL algılandı",
         detectedCurl: "cURL komutu algılandı",
-        detectedNative: "ApiTree belgesi algılandı",
+        detectedNative: "ArboRoute belgesi algılandı",
         invalidJson: "Geçersiz JSON/YAML, GraphQL SDL veya tanınmayan cURL girdisi.",
         fileTooLarge: "Dosya 2 MB sınırını aşıyor.",
         downloadJson: "JSON İndir",

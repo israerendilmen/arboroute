@@ -1,12 +1,12 @@
-# Contributing to ApiTree
+# Contributing to ArboRoute
 
-Thanks for your interest in contributing to **ApiTree**! Contributions of bug fixes, UI improvements, new OpenAPI parser capabilities, preset architectures, and documentation are welcome.
+Thanks for your interest in contributing to **ArboRoute**! Contributions of bug fixes, UI improvements, new OpenAPI parser capabilities, preset architectures, and documentation are welcome.
 
 ## Local Setup
 
 ```bash
-git clone https://github.com/israerendilmen/apitree.git
-cd apitree
+git clone https://github.com/israerendilmen/arboroute.git
+cd arboroute
 npm install
 npm run dev
 ```

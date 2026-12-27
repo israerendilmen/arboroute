@@ -414,7 +414,7 @@ export function generateMigrationChecklistMarkdown(
     "- [ ] Publish deprecation notice & sunset date in API docs / changelog",
     "- [ ] Add telemetry/warnings for remaining legacy traffic",
     "- [ ] Confirm zero active calls from all affected projects before removal",
-    "- [ ] Remove endpoint from OpenAPI spec and update ApiTree topology"
+    "- [ ] Remove endpoint from OpenAPI spec and update ArboRoute topology"
   );
 
   return lines.filter((l, i) => !(l === "" && lines[i - 1] === "")).join("\n");

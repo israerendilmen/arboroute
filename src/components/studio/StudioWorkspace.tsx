@@ -84,9 +84,11 @@ import { ImportExportModal } from "./ImportExportModal";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutsModal } from "./ShortcutsModal";
 
-const LEGACY_STORAGE_KEY = "apitree.workspace.v1";
-const WORKSPACES_KEY = "apitree.workspaces.v2";
-const ACTIVE_WS_KEY = "apitree.activeWorkspaceId.v2";
+const LEGACY_V1_STORAGE_KEY = "apitree.workspace.v1";
+const LEGACY_V2_WORKSPACES_KEY = "apitree.workspaces.v2";
+const LEGACY_V2_ACTIVE_KEY = "apitree.activeWorkspaceId.v2";
+const WORKSPACES_KEY = "arboroute.workspaces.v2";
+const ACTIVE_WS_KEY = "arboroute.activeWorkspaceId.v2";
 const MAX_HISTORY = 30;
 
 function cloneDoc(doc: ApiTreeDocument): ApiTreeDocument {
@@ -238,7 +240,9 @@ export function StudioWorkspace() {
         }
 
         const loadedMap: Record<string, ApiTreeDocument> = {};
-        const rawV2 = window.localStorage.getItem(WORKSPACES_KEY);
+        const rawV2 =
+          window.localStorage.getItem(WORKSPACES_KEY) ||
+          window.localStorage.getItem(LEGACY_V2_WORKSPACES_KEY);
         if (rawV2) {
           const parsedMap = JSON.parse(rawV2) as Record<string, unknown>;
           if (parsedMap && typeof parsedMap === "object") {
@@ -252,7 +256,7 @@ export function StudioWorkspace() {
         }
 
         if (Object.keys(loadedMap).length === 0) {
-          const rawV1 = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+          const rawV1 = window.localStorage.getItem(LEGACY_V1_STORAGE_KEY);
           if (rawV1) {
             const res = validateApiTreeDocument(JSON.parse(rawV1));
             if (res.ok) {
@@ -261,7 +265,9 @@ export function StudioWorkspace() {
           }
         }
 
-        const activeId = window.localStorage.getItem(ACTIVE_WS_KEY);
+        const activeId =
+          window.localStorage.getItem(ACTIVE_WS_KEY) ||
+          window.localStorage.getItem(LEGACY_V2_ACTIVE_KEY);
         if (!active) return;
         setSavedWorkspaces(loadedMap);
 
@@ -669,7 +675,7 @@ export function StudioWorkspace() {
 
   const handleDownloadSvg = () => {
     const svg = exportApiTreeToSvg(doc, theme);
-    downloadTextFile(svg, `apitree-${slugify(doc.name)}.svg`, "image/svg+xml");
+    downloadTextFile(svg, `arboroute-${slugify(doc.name)}.svg`, "image/svg+xml");
     showToast(t.studio.toast.svgDownloaded);
   };
 
@@ -677,7 +683,7 @@ export function StudioWorkspace() {
     try {
       const svg = exportApiTreeToSvg(doc, theme);
       const blob = await exportSvgToPngBlob(svg, 2);
-      downloadBlobFile(blob, `apitree-${slugify(doc.name)}.png`);
+      downloadBlobFile(blob, `arboroute-${slugify(doc.name)}.png`);
       showToast(t.studio.toast.pngDownloaded);
     } catch {
       // ignore rasterization error

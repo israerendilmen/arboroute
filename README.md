@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="./public/brand/apitree-banner.png" alt="ApiTree — Interactive API Branch & Dependency Visualizer" width="100%" />
+  <img src="./public/brand/arboroute-banner.png" alt="ArboRoute — Interactive API Branch & Dependency Visualizer" width="100%" />
 </p>
 
-# ApiTree
+# ArboRoute
 
 Open-source interactive visualizer for **API branches**, **endpoint purposes & dependencies**, **architecture health audits**, **topology diffs**, **multi-language code snippets**, and **connected project impact**.
 
@@ -10,7 +10,7 @@ Map your company's or your own services in one place: see which endpoint calls o
 
 - **Live Demo:** https://apitree.vercel.app
 - **Studio:** https://apitree.vercel.app/studio
-- **Repository:** https://github.com/israerendilmen/apitree
+- **Repository:** https://github.com/israerendilmen/arboroute
 - **License:** Apache-2.0 (see [LICENSE](./LICENSE) & [NOTICE](./NOTICE))
 - **Security:** See [SECURITY.md](./SECURITY.md)
 - **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Vercel Analytics & Speed Insights
@@ -20,13 +20,13 @@ Map your company's or your own services in one place: see which endpoint calls o
 - **3-Zone Interactive Topology Canvas (`/studio`)** — Visualize API Services, nested Endpoint Branches, inter-endpoint dependencies (`calls`, `triggers`, `authenticates`, `reads-from`, `publishes`), and Connected Projects with pan, zoom, fit-to-view, **interactive Mini-Map**, relation-filter legend, **tag filtering**, **step-by-step animated Flow Trace HUD**, **Presentation Mode (`F`)**, double-click quick edit, quick **SVG & 2x Retina PNG download**, and click-to-highlight blast radius.
 - **Branch List & Project Matrix Views** — Inspect routes as a collapsible hierarchy grouped by service (with clickable `#tag` filter chips) or toggle project-to-endpoint connections directly in a matrix that flags deprecated endpoints still consumed by active apps.
 - **Architecture Health Audit, Quick-Fix & Breaking-Change Simulator** — Real-time `0–100` score & letter grade (`A–F`), **project & documentation coverage bars**, HTTP method / auth posture breakdowns, automated governance checks, **one-click Fix / Edit** directly from findings, and copyable **Migration Checklist (Markdown)** reports.
-- **API Topology Diff & PR Changelog** — Compare any baseline preset, saved workspace, or pasted spec (OpenAPI JSON/YAML, Postman, GraphQL, cURL, ApiTree JSON) against your active workspace to detect breaking removals, auth tightening, deprecations, and impacted projects. Copy a PR-ready Markdown diff report in one click.
+- **API Topology Diff & PR Changelog** — Compare any baseline preset, saved workspace, or pasted spec (OpenAPI JSON/YAML, Postman, GraphQL, cURL, ArboRoute JSON) against your active workspace to detect breaking removals, auth tightening, deprecations, and impacted projects. Copy a PR-ready Markdown diff report in one click.
 - **Code Snippets & TypeScript Types** — Copy shell-safe **`cURL`**, **`Fetch TS`**, **`Axios`**, and **`Python requests`** snippets (plus WebSocket examples) directly inside the Endpoint Inspector, and export typed **TypeScript SDK route catalogs (`-types.ts`)**.
 - **Power-User Studio Workflow** — `⌘K` / `Ctrl+K` Command Palette, **`?` Keyboard Shortcuts modal**, **live JSON syntax validator & formatter** inside the endpoint editor, **duplicate edge guard**, **Drag-and-Drop file import**, full **Undo / Redo** history (`⌘Z` / `⌘⇧Z`), bounded multi-workspace local persistence (25 custom workspaces max) with inline rename / duplicate / delete, non-blocking confirm dialogs, undo toasts, and live **`#tree=...` Shareable URLs** (`hashchange`-aware).
 - **4 Built-in Architecture Presets** — Explore **Acme Commerce Cloud**, **PulsePay Payments API**, **NovaAI Platform**, and **FinBank Open Banking (PSD2)** right away.
 - **Multi-Format Import & Export**
-  - **Import:** OpenAPI 3.0/3.1 (**JSON & YAML** with webhook & example extraction), Swagger 2.0, **Postman Collection v2.1 JSON**, **GraphQL SDL** (`Query`/`Mutation`/`Subscription`, linear brace-safe parser), **cURL command(s)**, or native ApiTree JSON.
-  - **Export:** ApiTree JSON, **OpenAPI 3.1 (JSON & YAML)**, **TypeScript Types (`.ts`)**, standalone **SVG Vector** (Dark/Light, XML-escaped), **2x Retina PNG**, **Mermaid `flowchart LR`**, and full **Markdown Architecture Catalog (`API_ARCHITECTURE.md`)**.
+  - **Import:** OpenAPI 3.0/3.1 (**JSON & YAML** with webhook & example extraction), Swagger 2.0, **Postman Collection v2.1 JSON**, **GraphQL SDL** (`Query`/`Mutation`/`Subscription`, linear brace-safe parser), **cURL command(s)**, or native ArboRoute JSON.
+  - **Export:** ArboRoute JSON, **OpenAPI 3.1 (JSON & YAML)**, **TypeScript Types (`.ts`)**, standalone **SVG Vector** (Dark/Light, XML-escaped), **2x Retina PNG**, **Mermaid `flowchart LR`**, and full **Markdown Architecture Catalog (`API_ARCHITECTURE.md`)**.
 - **Security Hardened & Local-First** — Zero backend storage, strict HTTP security headers (`Content-Security-Policy`, `HSTS`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `COOP`, `CORP`, `Permissions-Policy`), URL protocol, download filename, & hex color sanitization, XML escaping for SVG output, shell-safe snippet escaping, ReDoS-safe parsers, and bounded document/storage validation limits.
 - **100% Bilingual & Themeable** — Complete English (`EN`) and Turkish (`TR`) interface across every view and modal, with Light and Dark modes.
 - **Vercel Observability Ready** — Pre-wired with `@vercel/analytics` and `@vercel/speed-insights`.
@@ -50,8 +50,8 @@ Map your company's or your own services in one place: see which endpoint calls o
 Requirements: Node.js 22.18+ and npm.
 
 ```bash
-git clone https://github.com/israerendilmen/apitree.git
-cd apitree
+git clone https://github.com/israerendilmen/arboroute.git
+cd arboroute
 npm install
 npm run dev
 ```
@@ -81,6 +81,6 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](./LICENSE) — © 2026 ApiTree Contributors.
+Licensed under the [Apache License, Version 2.0](./LICENSE) — © 2026 ArboRoute Contributors.
 
-See [NOTICE](./NOTICE) for attribution and trademark details. Per Section 6 of Apache-2.0, the **ApiTree** name, logo, and brand assets under `public/brand/` are not licensed for trademark or commercial rebranding use without prior written permission.
+See [NOTICE](./NOTICE) for attribution and trademark details. Per Section 6 of Apache-2.0, the **ArboRoute** name, logo, and brand assets under `public/brand/` are not licensed for trademark or commercial rebranding use without prior written permission.

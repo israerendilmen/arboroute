@@ -1,6 +1,6 @@
 export function sanitizeDownloadFilename(
   raw: string,
-  fallback = "apitree-export"
+  fallback = "arboroute-export"
 ): string {
   const cleaned = raw
     // eslint-disable-next-line no-control-regex

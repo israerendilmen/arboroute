@@ -195,7 +195,7 @@ export function ApiTreeCanvas({
 
   const handleQuickSvgDownload = () => {
     const svg = exportApiTreeToSvg(doc, theme);
-    downloadTextFile(svg, `apitree-${slugify(doc.name)}.svg`, "image/svg+xml");
+    downloadTextFile(svg, `arboroute-${slugify(doc.name)}.svg`, "image/svg+xml");
     onSvgDownloaded?.();
   };
 
@@ -203,7 +203,7 @@ export function ApiTreeCanvas({
     try {
       const svg = exportApiTreeToSvg(doc, theme);
       const blob = await exportSvgToPngBlob(svg, 2);
-      downloadBlobFile(blob, `apitree-${slugify(doc.name)}.png`);
+      downloadBlobFile(blob, `arboroute-${slugify(doc.name)}.png`);
       onPngDownloaded?.();
     } catch {
       // swallow rasterization error on quick action button

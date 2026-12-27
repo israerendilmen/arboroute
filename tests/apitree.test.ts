@@ -572,8 +572,8 @@ test("exportApiTreeToOpenApiYaml round-trips cleanly via parseStructuredSpecText
 
 test("sanitizeDownloadFilename strips path traversal, slashes, and control characters", () => {
   assert.equal(sanitizeDownloadFilename("../../etc/passwd"), "etc-passwd");
-  assert.equal(sanitizeDownloadFilename("apitree:my/diagram?.png"), "apitree-my-diagram-.png");
+  assert.equal(sanitizeDownloadFilename("arboroute:my/diagram?.png"), "arboroute-my-diagram-.png");
   assert.equal(sanitizeDownloadFilename("bad\u0000name\n.svg"), "badname.svg");
-  assert.equal(sanitizeDownloadFilename("///..."), "apitree-export");
+  assert.equal(sanitizeDownloadFilename("///..."), "arboroute-export");
   assert.equal(sanitizeDownloadFilename("clean-name_v0.9.yaml"), "clean-name_v0.9.yaml");
 });

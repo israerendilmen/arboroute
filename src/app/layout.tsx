@@ -22,8 +22,8 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL || "https://apitree.vercel.app"
   ),
   title: {
-    default: "ApiTree — Interactive API Branch & Dependency Visualizer",
-    template: "%s · ApiTree",
+    default: "ArboRoute — Interactive API Branch & Dependency Visualizer",
+    template: "%s · ArboRoute",
   },
   description:
     "Open-source visualizer for API branches, endpoint dependencies, and connected project impact. Import OpenAPI 3.x specs and export JSON or Mermaid diagrams.",
@@ -36,26 +36,26 @@ export const metadata: Metadata = {
     "open source",
   ],
   openGraph: {
-    title: "ApiTree — Interactive API Branch & Dependency Visualizer",
+    title: "ArboRoute — Interactive API Branch & Dependency Visualizer",
     description:
       "Map API services, endpoint branches, inter-endpoint dependencies, and connected projects on one interactive canvas.",
     type: "website",
-    siteName: "ApiTree",
+    siteName: "ArboRoute",
     images: [
       {
-        url: "/brand/apitree-banner.png",
+        url: "/brand/arboroute-banner.png",
         width: 1280,
         height: 720,
-        alt: "ApiTree — Interactive API Branch & Dependency Visualizer",
+        alt: "ArboRoute — Interactive API Branch & Dependency Visualizer",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ApiTree — Interactive API Branch & Dependency Visualizer",
+    title: "ArboRoute — Interactive API Branch & Dependency Visualizer",
     description:
       "Map API services, endpoint branches, inter-endpoint dependencies, and connected projects on one interactive canvas.",
-    images: ["/brand/apitree-banner.png"],
+    images: ["/brand/arboroute-banner.png"],
   },
 };
 

@@ -269,7 +269,7 @@ export function exportApiTreeToOpenApi(doc: ApiTreeDocument): string {
       : {}),
     paths,
     ...(realtimeExtensions.length > 0
-      ? { "x-apitree-realtime-endpoints": realtimeExtensions }
+      ? { "x-arboroute-realtime-endpoints": realtimeExtensions }
       : {}),
   };
 

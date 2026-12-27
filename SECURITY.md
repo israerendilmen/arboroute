@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-ApiTree is actively developed on the `main` branch. Security fixes are released directly to the latest version deployed at [https://apitree.vercel.app](https://apitree.vercel.app).
+ArboRoute is actively developed on the `main` branch. Security fixes are released directly to the latest version deployed at [https://apitree.vercel.app](https://apitree.vercel.app).
 
 ## Security Architecture
 
-ApiTree is a **local-first, zero-backend** application:
+ArboRoute is a **local-first, zero-backend** application:
 
-- All API trees, OpenAPI/YAML/Postman/GraphQL/cURL imports, and custom workspaces stay in your browser (`localStorage`). No API specs or credentials are transmitted to any ApiTree server.
+- All API trees, OpenAPI/YAML/Postman/GraphQL/cURL imports, and custom workspaces stay in your browser (`localStorage`). No API specs or credentials are transmitted to any ArboRoute server.
 - Shareable URLs (`#tree=...`) store compressed snapshots in the URL fragment only, which browsers do not send in HTTP requests.
 - Imported documents are validated and sanitized client-side (`src/lib/security.ts` and `validateApiTreeDocument`):
   - Enforces document size and entity-count caps to guard against memory exhaustion.

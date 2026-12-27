@@ -196,7 +196,7 @@ export function ImportExportModal({
     setPngError(null);
     try {
       const pngBlob = await exportSvgToPngBlob(svgExport, 2);
-      downloadBlobFile(pngBlob, `apitree-${slug}.png`);
+      downloadBlobFile(pngBlob, `arboroute-${slug}.png`);
     } catch (err) {
       setPngError(
         err instanceof Error ? err.message : "Could not render PNG image."
@@ -404,7 +404,7 @@ export function ImportExportModal({
                 <button
                   type="button"
                   onClick={() =>
-                    handleDownload(jsonExport, `apitree-${slug}.json`)
+                    handleDownload(jsonExport, `arboroute-${slug}.json`)
                   }
                   className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
                 >
@@ -523,7 +523,7 @@ export function ImportExportModal({
                     onClick={() =>
                       handleDownload(
                         svgExport,
-                        `apitree-${slug}.svg`,
+                        `arboroute-${slug}.svg`,
                         "image/svg+xml"
                       )
                     }

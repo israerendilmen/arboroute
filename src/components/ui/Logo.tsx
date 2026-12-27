@@ -24,8 +24,8 @@ export function Logo({
         className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-sky-400/70 via-emerald-400/60 to-violet-400/70 p-[1px] shadow-sm shadow-sky-500/25 ${s.box}`}
       >
         <img
-          src="/brand/apitree-logo.png"
-          alt="ApiTree"
+          src="/brand/arboroute-logo.png"
+          alt="ArboRoute"
           width={s.img}
           height={s.img}
           className="h-full w-full rounded-[inherit] object-cover"
@@ -36,9 +36,9 @@ export function Logo({
           <span
             className={`font-extrabold tracking-tight text-slate-900 dark:text-white ${s.text}`}
           >
-            Api
+            Arbo
             <span className="bg-gradient-to-r from-sky-500 via-emerald-500 to-violet-500 bg-clip-text text-transparent dark:from-sky-400 dark:via-emerald-400 dark:to-violet-400">
-              Tree
+              Route
             </span>
           </span>
           {showBadge && (
