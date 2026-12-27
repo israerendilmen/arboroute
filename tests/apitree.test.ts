@@ -14,14 +14,25 @@ import {
 import {
   exportApiTreeToMarkdown,
   exportApiTreeToOpenApi,
+  exportApiTreeToSvg,
 } from "../src/lib/exporters.ts";
+import { compareApiTrees, exportDiffToMarkdown } from "../src/lib/diff.ts";
 import {
   isCurlInput,
+  isGraphQlSdl,
   isPostmanCollection,
   parseCurlCommandsToApiTree,
+  parseGraphQlSdlToApiTree,
   parsePostmanToApiTree,
+  parseStructuredSpecText,
   SAMPLE_CURL_COMMANDS,
+  SAMPLE_GRAPHQL_SDL,
 } from "../src/lib/importers.ts";
+import {
+  escapeXml,
+  sanitizeExternalUrl,
+  sanitizeHexColor,
+} from "../src/lib/security.ts";
 import {
   isOpenApiSpec,
   parseOpenApiToApiTree,
@@ -290,4 +301,153 @@ test("encodeTreeToHash and decodeTreeFromHash round-trip cleanly", async () => {
 
   const bad = await decodeTreeFromHash("z.invalid-garbage");
   assert.equal(bad, null);
+});
+
+test("security helpers block dangerous URLs, CSS injections, and XML payloads", () => {
+  assert.equal(sanitizeExternalUrl("javascript:alert(1)"), undefined);
+  assert.equal(sanitizeExternalUrl("data:text/html,<script>alert(1)</script>"), undefined);
+  assert.equal(sanitizeExternalUrl("vbscript:msgbox(1)"), undefined);
+  assert.equal(sanitizeExternalUrl("https://github.com/org/repo"), "https://github.com/org/repo");
+
+  assert.equal(sanitizeHexColor("red; background:url(x)"), "#0ea5e9");
+  assert.equal(sanitizeHexColor("#10b981"), "#10b981");
+
+  assert.equal(escapeXml('<script>"x"&\'y\'</script>'), "&lt;script&gt;&quot;x&quot;&amp;&apos;y&apos;&lt;/script&gt;");
+
+  const hostile: Record<string, unknown> = {
+    name: "Hostile",
+    services: [
+      { id: "s1", name: "S1", baseUrl: "javascript:alert(1)", color: "url(evil)" },
+      { id: "s1", name: "S1 Dup", baseUrl: "//evil.com", color: "#fff" },
+    ],
+    endpoints: [
+      { id: "e1", serviceId: "s1", method: "GET", path: "/ok", parentId: "e1" },
+    ],
+    edges: [
+      { id: "ed1", fromEndpointId: "e1", toEndpointId: "e1", relation: "calls" },
+      { id: "ed2", fromEndpointId: "e1", toEndpointId: "missing", relation: "calls" },
+    ],
+    projects: [
+      { id: "p1", name: "App", repoUrl: "javascript:alert(1)", endpointIds: ["e1", "ghost"] },
+    ],
+  };
+  const validated = validateApiTreeDocument(hostile);
+  assert.equal(validated.ok, true);
+  if (validated.ok) {
+    assert.equal(validated.document.services[0].baseUrl, "/");
+    assert.equal(validated.document.services[0].color, "#0ea5e9");
+    assert.notEqual(validated.document.services[0].id, validated.document.services[1].id);
+    assert.equal(validated.document.services[1].baseUrl, "/");
+    assert.equal(validated.document.endpoints[0].parentId, null);
+    assert.equal(validated.document.edges.length, 0);
+    assert.equal(validated.document.projects[0].repoUrl, undefined);
+    assert.deepEqual(validated.document.projects[0].endpointIds, ["e1"]);
+  }
+});
+
+test("parseStructuredSpecText parses OpenAPI YAML and preserves webhooks and examples", () => {
+  const yamlSpec = `
+openapi: "3.1.0"
+info:
+  title: "YAML Demo API"
+  version: "1.2.0"
+servers:
+  - url: https://api.yaml-demo.dev/v1
+paths:
+  /items:
+    post:
+      tags: [Items]
+      operationId: createItem
+      summary: Create item
+      requestBody:
+        content:
+          application/json:
+            example:
+              name: Widget
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              example:
+                id: itm_1
+webhooks:
+  itemCreated:
+    post:
+      summary: Item created webhook
+`;
+  const parsed = parseStructuredSpecText(yamlSpec);
+  assert.equal(isOpenApiSpec(parsed), true);
+  const doc = parseOpenApiToApiTree(parsed);
+  assert.equal(doc.name, "YAML Demo API");
+  const createOp = doc.endpoints.find((e) => e.path === "/items");
+  assert.ok(createOp?.requestExample?.includes("Widget"));
+  assert.ok(createOp?.responseExample?.includes("itm_1"));
+  assert.ok(doc.endpoints.some((e) => e.method === "WEBHOOK"));
+});
+
+test("parseGraphQlSdlToApiTree converts Query, Mutation, and Subscription root types", () => {
+  assert.equal(isGraphQlSdl(SAMPLE_GRAPHQL_SDL), true);
+  assert.equal(isGraphQlSdl('{"openapi":"3.1.0"}'), false);
+
+  const doc = parseGraphQlSdlToApiTree(SAMPLE_GRAPHQL_SDL, "Demo GraphQL");
+  assert.equal(doc.name, "Demo GraphQL");
+  assert.equal(doc.services.length, 3);
+  assert.ok(doc.endpoints.some((e) => e.method === "GET" && e.path === "/graphql/me"));
+  assert.ok(doc.endpoints.some((e) => e.method === "POST" && e.path === "/graphql/createProject"));
+  assert.ok(doc.endpoints.some((e) => e.method === "WS" && e.path === "/graphql/deploymentUpdated"));
+});
+
+test("exportApiTreeToSvg emits valid standalone SVG and escapes XSS strings", () => {
+  const doc: ApiTreeDocument = {
+    id: "svg-test",
+    name: '<script>alert("xss")</script>',
+    version: "1.0.0",
+    description: "",
+    updatedAt: "2026-12-27",
+    services: [{ id: "s1", name: "Core & <Auth>", baseUrl: "https://api.example.com", description: "desc", color: "#0ea5e9" }],
+    endpoints: [{ id: "e1", serviceId: "s1", method: "GET", path: "/health", name: "Health <check>", summary: "", status: "active", auth: "none" }],
+    edges: [],
+    projects: [{ id: "p1", name: "Web", type: "web", environment: "prod", description: "", color: "#38bdf8", endpointIds: ["e1"] }],
+  };
+  const svg = exportApiTreeToSvg(doc, "dark");
+  assert.ok(svg.startsWith("<svg"));
+  assert.ok(svg.endsWith("</svg>"));
+  assert.ok(!svg.includes("<script>"));
+  assert.ok(svg.includes("&lt;script&gt;"));
+});
+
+test("compareApiTrees detects breaking removals, auth tightening, and exports Markdown PR report", () => {
+  const baseline = structuredClone(ACME_COMMERCE_PRESET);
+  const current = structuredClone(ACME_COMMERCE_PRESET);
+  // Remove an endpoint consumed by Storefront Web (breaking)
+  current.endpoints = current.endpoints.filter((e) => e.id !== "ep-orders-list");
+  // Tighten auth on /auth/login from none -> bearer (breaking)
+  const login = current.endpoints.find((e) => e.id === "ep-auth-login");
+  if (login) login.auth = "bearer";
+  // Deprecate /users/me (warning)
+  const me = current.endpoints.find((e) => e.id === "ep-users-me");
+  if (me) me.status = "deprecated";
+  // Add a new endpoint (safe)
+  current.endpoints.push({
+    id: "ep-new-stats",
+    serviceId: "svc-orders",
+    method: "GET",
+    path: "/orders/stats",
+    name: "Order stats",
+    summary: "",
+    status: "active",
+    auth: "bearer",
+  });
+
+  const report = compareApiTrees(baseline, current);
+  assert.equal(report.removedCount, 1);
+  assert.equal(report.addedCount, 1);
+  assert.ok(report.breakingCount >= 2);
+  assert.ok(report.warningCount >= 1);
+
+  const md = exportDiffToMarkdown(report);
+  assert.ok(md.includes("### Breaking Changes"));
+  assert.ok(md.includes("/orders"));
+  assert.ok(md.includes("Storefront Web"));
 });
