@@ -9,7 +9,7 @@ Open-source interactive visualizer for **API branches**, **endpoint purposes & d
 Map your company's or your own services in one place: see which endpoint calls or triggers another, what each route does, spot deprecated endpoints still in active use, and know exactly which web, mobile, worker, or partner projects break before shipping a change.
 
 - **Repository:** https://github.com/israerendilmen/apitree
-- **License:** MIT
+- **License:** Apache-2.0 (see [LICENSE](./LICENSE) & [NOTICE](./NOTICE))
 - **Stack:** Next.js (App Router), React, TypeScript, Tailwind CSS v4, Vercel Analytics & Speed Insights
 
 ## Features
@@ -71,4 +71,6 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
 
 ## License
 
-MIT © 2026 ApiTree Contributors
+Licensed under the [Apache License, Version 2.0](./LICENSE) — © 2026 ApiTree Contributors.
+
+See [NOTICE](./NOTICE) for attribution and trademark details. Per Section 6 of Apache-2.0, the **ApiTree** name, logo, and brand assets under `public/brand/` are not licensed for trademark or commercial rebranding use without prior written permission.

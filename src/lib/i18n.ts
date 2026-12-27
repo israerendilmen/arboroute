@@ -254,7 +254,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       home: "Home",
     },
     landing: {
-      badge: "Open Source · MIT License · Zero Backend",
+      badge: "Open Source · Apache-2.0 · Zero Backend",
       heroTitlePrefix: "See every API branch,",
       heroTitleAccent: "dependency & connected project.",
       heroSubtitle:
@@ -310,7 +310,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       ossSubtitle:
         "Run ApiTree locally in seconds or deploy your own team instance on Vercel with built-in Web Analytics and Speed Insights.",
       ossCloneLabel: "Run locally",
-      ossBadge: "MIT Licensed · Next.js + TypeScript",
+      ossBadge: "Apache-2.0 Licensed · Next.js + TypeScript",
       footerNote: "Open-source API branch & dependency visualizer.",
     },
     studio: {
@@ -560,7 +560,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       home: "Ana Sayfa",
     },
     landing: {
-      badge: "Açık Kaynak · MIT Lisansı · Sunucusuz",
+      badge: "Açık Kaynak · Apache-2.0 · Sunucusuz",
       heroTitlePrefix: "Tüm API dallarını,",
       heroTitleAccent: "bağlantıları ve projeleri tek bakışta gör.",
       heroSubtitle:
@@ -616,7 +616,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       ossSubtitle:
         "ApiTree'yi saniyeler içinde yerelde çalıştır ya da yerleşik Vercel Analytics ve Speed Insights ile kendi ekibin için yayınla.",
       ossCloneLabel: "Yerelde çalıştır",
-      ossBadge: "MIT Lisanslı · Next.js + TypeScript",
+      ossBadge: "Apache-2.0 Lisanslı · Next.js + TypeScript",
       footerNote: "Açık kaynak API dal ve bağımlılık görselleştiricisi.",
     },
     studio: {

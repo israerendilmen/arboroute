@@ -344,7 +344,7 @@ export function LandingPage() {
             >
               GitHub
             </a>
-            <span>MIT License · 2026</span>
+            <span>Apache-2.0 License · 2026</span>
           </div>
         </div>
       </footer>
