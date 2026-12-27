@@ -419,3 +419,58 @@ export function generateMigrationChecklistMarkdown(
 
   return lines.filter((l, i) => !(l === "" && lines[i - 1] === "")).join("\n");
 }
+
+export interface ApiCoverageMetrics {
+  totalEndpoints: number;
+  linkedEndpoints: number;
+  documentedEndpoints: number;
+  projectCoveragePct: number;
+  docsCompletenessPct: number;
+  methodCounts: Record<string, number>;
+  authCounts: Record<string, number>;
+}
+
+export function computeApiCoverageMetrics(
+  doc: ApiTreeDocument
+): ApiCoverageMetrics {
+  const totalEndpoints = doc.endpoints.length;
+  const linkedSet = new Set<string>();
+  for (const prj of doc.projects) {
+    for (const eid of prj.endpointIds) linkedSet.add(eid);
+  }
+
+  let linkedEndpoints = 0;
+  let documentedEndpoints = 0;
+  const methodCounts: Record<string, number> = {};
+  const authCounts: Record<string, number> = {};
+
+  for (const ep of doc.endpoints) {
+    if (linkedSet.has(ep.id)) linkedEndpoints += 1;
+    const hasSummary = Boolean(ep.summary?.trim());
+    const hasMeta = Boolean(
+      ep.rateLimit?.trim() ||
+        ep.requestExample?.trim() ||
+        ep.responseExample?.trim()
+    );
+    if (hasSummary && hasMeta) documentedEndpoints += 1;
+
+    methodCounts[ep.method] = (methodCounts[ep.method] ?? 0) + 1;
+    authCounts[ep.auth] = (authCounts[ep.auth] ?? 0) + 1;
+  }
+
+  return {
+    totalEndpoints,
+    linkedEndpoints,
+    documentedEndpoints,
+    projectCoveragePct:
+      totalEndpoints > 0
+        ? Math.round((linkedEndpoints / totalEndpoints) * 100)
+        : 0,
+    docsCompletenessPct:
+      totalEndpoints > 0
+        ? Math.round((documentedEndpoints / totalEndpoints) * 100)
+        : 0,
+    methodCounts,
+    authCounts,
+  };
+}

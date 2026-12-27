@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import {
+  computeApiCoverageMetrics,
   computeCallChainTrace,
   generateMigrationChecklistMarkdown,
   runArchitectureAudit,
@@ -73,6 +74,7 @@ export function HealthAuditView({
   const [copiedChecklist, setCopiedChecklist] = useState(false);
 
   const report = useMemo(() => runArchitectureAudit(doc), [doc]);
+  const coverage = useMemo(() => computeApiCoverageMetrics(doc), [doc]);
 
   const effectiveSimId = doc.endpoints.some((e) => e.id === simEndpointId)
     ? simEndpointId
@@ -187,6 +189,80 @@ export function HealthAuditView({
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/8 px-3 py-2 text-sky-700 dark:text-sky-300">
                 <div className="text-base font-bold">{report.counts.info}</div>
                 <div className="text-[10px]">{t.studio.audit.info}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Coverage & Posture Breakdown */}
+        <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:grid-cols-2 dark:border-slate-800 dark:bg-[#0f172a]">
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              {t.studio.audit.coverageTitle}
+            </h3>
+            <div>
+              <div className="mb-1 flex justify-between text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  {t.studio.audit.projectCoverage}
+                </span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  {coverage.projectCoveragePct}% ({coverage.linkedEndpoints}/{coverage.totalEndpoints})
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all"
+                  style={{ width: `${coverage.projectCoveragePct}%` }}
+                />
+              </div>
+            </div>
+            <div>
+              <div className="mb-1 flex justify-between text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  {t.studio.audit.docsCompleteness}
+                </span>
+                <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
+                  {coverage.docsCompletenessPct}% ({coverage.documentedEndpoints}/{coverage.totalEndpoints})
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-sky-500 transition-all"
+                  style={{ width: `${coverage.docsCompletenessPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <div className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                {t.studio.audit.methodMix}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(coverage.methodCounts).map(([m, count]) => (
+                  <span
+                    key={m}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    {m}: {count}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                {t.studio.audit.authPosture}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(coverage.authCounts).map(([a, count]) => (
+                  <span
+                    key={a}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                  >
+                    {a}: {count}
+                  </span>
+                ))}
               </div>
             </div>
           </div>

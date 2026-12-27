@@ -11,10 +11,11 @@ import {
   GitBranch,
   GitCompareArrows,
   Grid3X3,
+  Keyboard,
   ListTree,
   Moon,
-  Pencil,
   Plus,
+  Pencil,
   Redo2,
   RotateCcw,
   Search,
@@ -23,6 +24,7 @@ import {
   Sun,
   Trash2,
   Undo2,
+  Upload,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
@@ -32,7 +34,17 @@ import { PRESET_DOCUMENTS } from "@/data/presets";
 import { runArchitectureAudit } from "@/lib/audit";
 import { exportApiTreeToSvg } from "@/lib/exporters";
 import { slugify, validateApiTreeDocument } from "@/lib/graph";
-import { createUniqueId, isSafeKey } from "@/lib/security";
+import {
+  isCurlInput,
+  isGraphQlSdl,
+  isPostmanCollection,
+  parseCurlCommandsToApiTree,
+  parseGraphQlSdlToApiTree,
+  parsePostmanToApiTree,
+  parseStructuredSpecText,
+} from "@/lib/importers";
+import { isOpenApiSpec, parseOpenApiToApiTree } from "@/lib/openapi";
+import { createUniqueId, DOCUMENT_LIMITS, isSafeKey } from "@/lib/security";
 import { decodeTreeFromHash, encodeTreeToHash } from "@/lib/share";
 import type {
   ApiEdge,
@@ -53,6 +65,7 @@ import { InspectorDrawer } from "./InspectorDrawer";
 import { EntityModal, type ModalRequest } from "./EntityModal";
 import { ImportExportModal } from "./ImportExportModal";
 import { CommandPalette } from "./CommandPalette";
+import { ShortcutsModal } from "./ShortcutsModal";
 
 const LEGACY_STORAGE_KEY = "apitree.workspace.v1";
 const WORKSPACES_KEY = "apitree.workspaces.v2";
@@ -111,6 +124,8 @@ export function StudioWorkspace() {
   const [modalRequest, setModalRequest] = useState<ModalRequest | null>(null);
   const [ioModalOpen, setIoModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
 
   const [renaming, setRenaming] = useState(false);
@@ -289,9 +304,13 @@ export function StudioWorkspace() {
       } else if (e.key === "/" && !typing) {
         e.preventDefault();
         searchInputRef.current?.focus();
+      } else if (e.key === "?" && !typing) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
       } else if (e.key === "Escape") {
         setAddMenuOpen(false);
         setRenaming(false);
+        setConfirmState(null);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -620,10 +639,66 @@ export function StudioWorkspace() {
           ? { kind: "service", id: imported.services[0].id }
           : null
     );
+    showToast(`${t.studio.toast.imported}: ${imported.name}`, true);
+  };
+
+  const handleDroppedFile = async (file: File) => {
+    if (file.size > DOCUMENT_LIMITS.maxJsonLength) {
+      showToast(t.studio.io.fileTooLarge);
+      return;
+    }
+    try {
+      const text = await file.text();
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && isCurlInput(trimmed)) {
+        handleImport(parseCurlCommandsToApiTree(trimmed));
+        return;
+      }
+      if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && isGraphQlSdl(trimmed)) {
+        handleImport(parseGraphQlSdlToApiTree(trimmed, file.name.replace(/\.[^.]+$/, "")));
+        return;
+      }
+      const parsed = parseStructuredSpecText(trimmed);
+      if (isOpenApiSpec(parsed)) {
+        handleImport(parseOpenApiToApiTree(parsed, file.name.replace(/\.[^.]+$/, "")));
+        return;
+      }
+      if (isPostmanCollection(parsed)) {
+        handleImport(parsePostmanToApiTree(parsed));
+        return;
+      }
+      const res = validateApiTreeDocument(parsed);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      handleImport(res.document);
+    } catch {
+      showToast(t.studio.toast.importFailed);
+    }
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#070b14] dark:text-slate-100">
+    <div
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDragActive(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragActive(false);
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files?.length) {
+          e.preventDefault();
+          setDragActive(false);
+          void handleDroppedFile(e.dataTransfer.files[0]);
+        }
+      }}
+      className="relative flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#070b14] dark:text-slate-100"
+    >
       {/* Top Bar */}
       <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 dark:border-slate-800 dark:bg-[#0b1120]">
         <div className="flex min-w-0 items-center gap-2">
@@ -862,6 +937,16 @@ export function StudioWorkspace() {
             className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             {locale.toUpperCase()}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            title={t.studio.shortcuts.title}
+            aria-label={t.studio.shortcuts.title}
+            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 sm:flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Keyboard className="h-3.5 w-3.5" />
           </button>
 
           <button
@@ -1125,6 +1210,22 @@ export function StudioWorkspace() {
           onImport={handleImport}
           onClose={() => setIoModalOpen(false)}
         />
+      )}
+
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
+
+      {dragActive && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-sky-500/15 p-8 backdrop-blur-xs">
+          <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-sky-400 bg-slate-950/90 px-10 py-8 text-center text-white shadow-2xl">
+            <Upload className="h-8 w-8 text-sky-400" />
+            <p className="max-w-sm text-sm font-semibold">
+              {t.studio.canvas.dropFilePrompt}
+            </p>
+          </div>
+        </div>
       )}
 
       {/* Non-blocking Confirm Dialog */}
