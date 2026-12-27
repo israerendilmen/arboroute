@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   Command,
+  CopyPlus,
   FileUp,
   GitBranch,
   GitCompareArrows,
@@ -20,6 +21,7 @@ import {
   Share2,
   ShieldAlert,
   Sun,
+  Trash2,
   Undo2,
   X,
 } from "lucide-react";
@@ -28,7 +30,9 @@ import { Logo } from "@/components/ui/Logo";
 import { ApiTreeCanvas } from "@/components/graph/ApiTreeCanvas";
 import { PRESET_DOCUMENTS } from "@/data/presets";
 import { runArchitectureAudit } from "@/lib/audit";
-import { validateApiTreeDocument } from "@/lib/graph";
+import { exportApiTreeToSvg } from "@/lib/exporters";
+import { slugify, validateApiTreeDocument } from "@/lib/graph";
+import { createUniqueId } from "@/lib/security";
 import { decodeTreeFromHash, encodeTreeToHash } from "@/lib/share";
 import type {
   ApiEdge,
@@ -61,7 +65,7 @@ function cloneDoc(doc: ApiTreeDocument): ApiTreeDocument {
 
 function createBlankDoc(): ApiTreeDocument {
   return {
-    id: `custom-${Date.now()}`,
+    id: createUniqueId("custom"),
     name: "Untitled API Tree",
     version: "0.1.0",
     description: "Start by adding services, endpoints, and connected projects.",
@@ -111,6 +115,22 @@ export function StudioWorkspace() {
 
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    canUndo?: boolean;
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string, canUndo = false) => {
+    setToast({ message, canUndo });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  }, []);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const addMenuRef = useRef<HTMLDivElement | null>(null);
@@ -389,6 +409,63 @@ export function StudioWorkspace() {
     setRenaming(false);
   };
 
+  const isCustomWorkspace = !PRESET_DOCUMENTS.some((p) => p.id === doc.id);
+
+  const handleDuplicateWorkspace = () => {
+    const copy: ApiTreeDocument = {
+      ...cloneDoc(doc),
+      id: createUniqueId("custom"),
+      name: `${doc.name} (Copy)`,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    setPast([]);
+    setFuture([]);
+    setDoc(copy);
+    showToast(`Duplicated "${doc.name}"`);
+  };
+
+  const handleDeleteCustomWorkspace = () => {
+    if (!isCustomWorkspace) return;
+    setConfirmState({
+      title: "Delete workspace?",
+      message: `Remove "${doc.name}" from saved workspaces? This cannot be undone.`,
+      onConfirm: () => {
+        setSavedWorkspaces((prev) => {
+          const next = { ...prev };
+          delete next[doc.id];
+          try {
+            window.localStorage.setItem(WORKSPACES_KEY, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        const fallback = cloneDoc(PRESET_DOCUMENTS[0]);
+        setPast([]);
+        setFuture([]);
+        setDoc(fallback);
+        setSelection(
+          fallback.endpoints[0]
+            ? { kind: "endpoint", id: fallback.endpoints[0].id }
+            : null
+        );
+        showToast("Workspace deleted");
+      },
+    });
+  };
+
+  const handleDownloadSvg = () => {
+    const svg = exportApiTreeToSvg(doc, theme);
+    const blob = new Blob([svg], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `apitree-${slugify(doc.name)}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("SVG diagram downloaded");
+  };
+
   // CRUD handlers (all push onto undo/redo history via commitDoc)
   const handleSaveService = (svc: ApiService, isEdit: boolean) => {
     commitDoc((prev) => ({
@@ -398,30 +475,37 @@ export function StudioWorkspace() {
         : [...prev.services, svc],
     }));
     setSelection({ kind: "service", id: svc.id });
+    showToast(isEdit ? "Service updated" : "Service created");
   };
 
   const handleDeleteService = (id: string) => {
-    if (!window.confirm(t.studio.inspector.confirmDelete)) return;
-    commitDoc((prev) => {
-      const removedEpIds = new Set(
-        prev.endpoints.filter((e) => e.serviceId === id).map((e) => e.id)
-      );
-      return {
-        ...prev,
-        services: prev.services.filter((s) => s.id !== id),
-        endpoints: prev.endpoints.filter((e) => e.serviceId !== id),
-        edges: prev.edges.filter(
-          (ed) =>
-            !removedEpIds.has(ed.fromEndpointId) &&
-            !removedEpIds.has(ed.toEndpointId)
-        ),
-        projects: prev.projects.map((p) => ({
-          ...p,
-          endpointIds: p.endpointIds.filter((eid) => !removedEpIds.has(eid)),
-        })),
-      };
+    setConfirmState({
+      title: "Delete service?",
+      message: t.studio.inspector.confirmDelete,
+      onConfirm: () => {
+        commitDoc((prev) => {
+          const removedEpIds = new Set(
+            prev.endpoints.filter((e) => e.serviceId === id).map((e) => e.id)
+          );
+          return {
+            ...prev,
+            services: prev.services.filter((s) => s.id !== id),
+            endpoints: prev.endpoints.filter((e) => e.serviceId !== id),
+            edges: prev.edges.filter(
+              (ed) =>
+                !removedEpIds.has(ed.fromEndpointId) &&
+                !removedEpIds.has(ed.toEndpointId)
+            ),
+            projects: prev.projects.map((p) => ({
+              ...p,
+              endpointIds: p.endpointIds.filter((eid) => !removedEpIds.has(eid)),
+            })),
+          };
+        });
+        setSelection(null);
+        showToast("Service deleted", true);
+      },
     });
-    setSelection(null);
   };
 
   const handleSaveEndpoint = (ep: ApiEndpoint, isEdit: boolean) => {
@@ -432,29 +516,37 @@ export function StudioWorkspace() {
         : [...prev.endpoints, ep],
     }));
     setSelection({ kind: "endpoint", id: ep.id });
+    showToast(isEdit ? "Endpoint updated" : "Endpoint created");
   };
 
   const handleDeleteEndpoint = (id: string) => {
-    if (!window.confirm(t.studio.inspector.confirmDelete)) return;
-    commitDoc((prev) => ({
-      ...prev,
-      endpoints: prev.endpoints
-        .filter((e) => e.id !== id)
-        .map((e) => (e.parentId === id ? { ...e, parentId: null } : e)),
-      edges: prev.edges.filter(
-        (ed) => ed.fromEndpointId !== id && ed.toEndpointId !== id
-      ),
-      projects: prev.projects.map((p) => ({
-        ...p,
-        endpointIds: p.endpointIds.filter((eid) => eid !== id),
-      })),
-    }));
-    setSelection(null);
+    setConfirmState({
+      title: "Delete endpoint?",
+      message: t.studio.inspector.confirmDelete,
+      onConfirm: () => {
+        commitDoc((prev) => ({
+          ...prev,
+          endpoints: prev.endpoints
+            .filter((e) => e.id !== id)
+            .map((e) => (e.parentId === id ? { ...e, parentId: null } : e)),
+          edges: prev.edges.filter(
+            (ed) => ed.fromEndpointId !== id && ed.toEndpointId !== id
+          ),
+          projects: prev.projects.map((p) => ({
+            ...p,
+            endpointIds: p.endpointIds.filter((eid) => eid !== id),
+          })),
+        }));
+        setSelection(null);
+        showToast("Endpoint deleted", true);
+      },
+    });
   };
 
   const handleSaveEdge = (edge: ApiEdge) => {
     commitDoc((prev) => ({ ...prev, edges: [...prev.edges, edge] }));
     setSelection({ kind: "endpoint", id: edge.fromEndpointId });
+    showToast("Connection added");
   };
 
   const handleDeleteEdge = (edgeId: string) => {
@@ -462,6 +554,7 @@ export function StudioWorkspace() {
       ...prev,
       edges: prev.edges.filter((ed) => ed.id !== edgeId),
     }));
+    showToast("Connection removed", true);
   };
 
   const handleSaveProject = (prj: ConnectedProject, isEdit: boolean) => {
@@ -472,15 +565,22 @@ export function StudioWorkspace() {
         : [...prev.projects, prj],
     }));
     setSelection({ kind: "project", id: prj.id });
+    showToast(isEdit ? "Project updated" : "Project created");
   };
 
   const handleDeleteProject = (id: string) => {
-    if (!window.confirm(t.studio.inspector.confirmDelete)) return;
-    commitDoc((prev) => ({
-      ...prev,
-      projects: prev.projects.filter((p) => p.id !== id),
-    }));
-    setSelection(null);
+    setConfirmState({
+      title: "Delete project?",
+      message: t.studio.inspector.confirmDelete,
+      onConfirm: () => {
+        commitDoc((prev) => ({
+          ...prev,
+          projects: prev.projects.filter((p) => p.id !== id),
+        }));
+        setSelection(null);
+        showToast("Project deleted", true);
+      },
+    });
   };
 
   const handleToggleProjectEndpoint = (projectId: string, endpointId: string) => {
@@ -572,6 +672,24 @@ export function StudioWorkspace() {
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
+          <button
+            type="button"
+            onClick={handleDuplicateWorkspace}
+            title="Duplicate workspace"
+            className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:inline-flex dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            <CopyPlus className="h-3.5 w-3.5" />
+          </button>
+          {isCustomWorkspace && (
+            <button
+              type="button"
+              onClick={handleDeleteCustomWorkspace}
+              title="Delete custom workspace"
+              className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/10 hover:text-rose-500 sm:inline-flex"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleResetPreset}
@@ -874,6 +992,19 @@ export function StudioWorkspace() {
               filters={filters}
               selection={selection}
               onSelect={setSelection}
+              onEditNode={(target) => {
+                if (!target) return;
+                if (target.kind === "service") {
+                  const s = doc.services.find((x) => x.id === target.id);
+                  if (s) setModalRequest({ kind: "service", editing: s });
+                } else if (target.kind === "endpoint") {
+                  const e = doc.endpoints.find((x) => x.id === target.id);
+                  if (e) setModalRequest({ kind: "endpoint", editing: e });
+                } else {
+                  const p = doc.projects.find((x) => x.id === target.id);
+                  if (p) setModalRequest({ kind: "project", editing: p });
+                }
+              }}
               className="h-full w-full"
             />
           )}
@@ -959,6 +1090,8 @@ export function StudioWorkspace() {
         onOpenAdd={(kind) => setModalRequest({ kind })}
         onOpenImportExport={() => setIoModalOpen(true)}
         onShare={() => void handleShareLink()}
+        onDuplicateWorkspace={handleDuplicateWorkspace}
+        onDownloadSvg={handleDownloadSvg}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onSwitchWorkspace={handleWorkspaceChange}
@@ -982,6 +1115,67 @@ export function StudioWorkspace() {
           onImport={handleImport}
           onClose={() => setIoModalOpen(false)}
         />
+      )}
+
+      {/* Non-blocking Confirm Dialog */}
+      {confirmState && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-[#0f172a]">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              {confirmState.title}
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              {confirmState.message}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmState(null)}
+                className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {t.studio.modal.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = confirmState.onConfirm;
+                  setConfirmState(null);
+                  fn();
+                }}
+                className="rounded-xl bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-400"
+              >
+                {t.studio.inspector.delete}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification with optional Undo */}
+      {toast && (
+        <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-slate-200 bg-slate-900 px-4 py-2 text-xs font-medium text-white shadow-xl dark:border-slate-700 dark:bg-slate-800">
+          <span>{toast.message}</span>
+          {toast.canUndo && past.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                handleUndo();
+                setToast(null);
+              }}
+              className="rounded-md bg-sky-500/20 px-2 py-0.5 font-semibold text-sky-300 hover:bg-sky-500/30"
+            >
+              {t.studio.undo}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss"
+            className="text-slate-400 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       )}
     </div>
   );

@@ -11,6 +11,8 @@ import {
   Clock,
   Globe,
   Handshake,
+  ImageDown,
+  Map as MapIcon,
   Maximize2,
   Minus,
   Plus,
@@ -22,10 +24,12 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { MethodBadge, StatusDot } from "@/components/ui/MethodBadge";
+import { exportApiTreeToSvg } from "@/lib/exporters";
 import {
   computeImpactAnalysis,
   computeTreeLayout,
   getEdgeColor,
+  slugify,
 } from "@/lib/graph";
 import type {
   ApiTreeDocument,
@@ -48,6 +52,7 @@ interface ApiTreeCanvasProps {
   filters?: CanvasFilters;
   selection: SelectionTarget;
   onSelect: (target: SelectionTarget) => void;
+  onEditNode?: (target: SelectionTarget) => void;
   compact?: boolean;
   className?: string;
 }
@@ -74,10 +79,11 @@ export function ApiTreeCanvas({
   filters,
   selection,
   onSelect,
+  onEditNode,
   compact = false,
   className = "",
 }: ApiTreeCanvasProps) {
-  const { t } = useApp();
+  const { t, theme } = useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const layout = useMemo(() => computeTreeLayout(doc, filters), [doc, filters]);
@@ -89,6 +95,8 @@ export function ApiTreeCanvas({
   const [scale, setScale] = useState(compact ? 0.72 : 0.9);
   const [pan, setPan] = useState({ x: 16, y: 12 });
   const [isDragging, setIsDragging] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(!compact);
+  const [containerSize, setContainerSize] = useState({ w: 900, h: 600 });
   const [activeRelation, setActiveRelation] = useState<EdgeRelationType | null>(
     null
   );
@@ -107,6 +115,7 @@ export function ApiTreeCanvas({
     const cw = el.clientWidth;
     const ch = el.clientHeight;
     if (cw <= 0 || ch <= 0) return;
+    setContainerSize({ w: cw, h: ch });
 
     const pad = compact ? 16 : 32;
     const sx = (cw - pad * 2) / Math.max(layout.width, 1);
@@ -126,12 +135,54 @@ export function ApiTreeCanvas({
     fitToView();
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect && rect.width > 0 && rect.height > 0) {
+        setContainerSize({ w: rect.width, h: rect.height });
+      }
       if (compact) fitToView();
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, [doc.id, fitToView, compact]);
+
+  const handleQuickSvgDownload = () => {
+    const svg = exportApiTreeToSvg(doc, theme);
+    const blob = new Blob([svg], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `apitree-${slugify(doc.name)}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const miniW = 168;
+  const miniH = 112;
+  const miniScale = Math.min(
+    (miniW - 12) / Math.max(layout.width, 1),
+    (miniH - 12) / Math.max(layout.height, 1)
+  );
+  const miniOffsetX = (miniW - layout.width * miniScale) / 2;
+  const miniOffsetY = (miniH - layout.height * miniScale) / 2;
+
+  const vpX = (-pan.x / Math.max(scale, 0.01)) * miniScale + miniOffsetX;
+  const vpY = (-pan.y / Math.max(scale, 0.01)) * miniScale + miniOffsetY;
+  const vpW = (containerSize.w / Math.max(scale, 0.01)) * miniScale;
+  const vpH = (containerSize.h / Math.max(scale, 0.01)) * miniScale;
+
+  const handleMinimapClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const worldX = (mx - miniOffsetX) / Math.max(miniScale, 0.001);
+    const worldY = (my - miniOffsetY) / Math.max(miniScale, 0.001);
+    setPan({
+      x: containerSize.w / 2 - worldX * scale,
+      y: containerSize.h / 2 - worldY * scale,
+    });
+  };
 
   const zoomAt = (factor: number) => {
     const el = containerRef.current;
@@ -441,6 +492,10 @@ export function ApiTreeCanvas({
                   e.stopPropagation();
                   onSelect({ kind: "service", id: svc.id });
                 }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onEditNode?.({ kind: "service", id: svc.id });
+                }}
                 style={{
                   left: node.x,
                   top: node.y,
@@ -495,6 +550,10 @@ export function ApiTreeCanvas({
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelect({ kind: "endpoint", id: ep.id });
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onEditNode?.({ kind: "endpoint", id: ep.id });
                 }}
                 style={{
                   left: node.x,
@@ -569,6 +628,10 @@ export function ApiTreeCanvas({
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelect({ kind: "project", id: prj.id });
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onEditNode?.({ kind: "project", id: prj.id });
                 }}
                 style={{
                   left: node.x,
@@ -663,6 +726,66 @@ export function ApiTreeCanvas({
         </div>
       )}
 
+      {/* Canvas Mini-Map (Studio mode) */}
+      {!compact && showMinimap && !isEmpty && (
+        <div
+          data-canvas-ui="true"
+          onClick={handleMinimapClick}
+          title="Click to jump viewport"
+          style={{ width: miniW, height: miniH }}
+          className="absolute right-3 bottom-14 hidden cursor-crosshair overflow-hidden rounded-xl border border-slate-200 bg-white/85 shadow-sm backdrop-blur-md md:block dark:border-slate-800 dark:bg-slate-900/85"
+        >
+          <svg width={miniW} height={miniH} className="pointer-events-none">
+            {layout.serviceNodes.map((n) => (
+              <rect
+                key={`mm-s-${n.id}`}
+                x={n.x * miniScale + miniOffsetX}
+                y={n.y * miniScale + miniOffsetY}
+                width={Math.max(4, n.width * miniScale)}
+                height={Math.max(3, n.height * miniScale)}
+                rx={1.5}
+                fill={n.data.color}
+                fillOpacity={0.75}
+              />
+            ))}
+            {layout.endpointNodes.map((n) => (
+              <rect
+                key={`mm-e-${n.id}`}
+                x={n.x * miniScale + miniOffsetX}
+                y={n.y * miniScale + miniOffsetY}
+                width={Math.max(4, n.width * miniScale)}
+                height={Math.max(2, n.height * miniScale)}
+                rx={1}
+                fill={n.data.status === "deprecated" ? "#f43f5e" : "#38bdf8"}
+                fillOpacity={0.65}
+              />
+            ))}
+            {layout.projectNodes.map((n) => (
+              <rect
+                key={`mm-p-${n.id}`}
+                x={n.x * miniScale + miniOffsetX}
+                y={n.y * miniScale + miniOffsetY}
+                width={Math.max(4, n.width * miniScale)}
+                height={Math.max(3, n.height * miniScale)}
+                rx={1.5}
+                fill={n.data.color}
+                fillOpacity={0.75}
+              />
+            ))}
+            <rect
+              x={vpX}
+              y={vpY}
+              width={Math.max(10, vpW)}
+              height={Math.max(10, vpH)}
+              rx={2}
+              fill="rgba(56,189,248,0.12)"
+              stroke="#38bdf8"
+              strokeWidth={1.25}
+            />
+          </svg>
+        </div>
+      )}
+
       {/* Floating Zoom Toolbar */}
       <div
         data-canvas-ui="true"
@@ -707,12 +830,37 @@ export function ApiTreeCanvas({
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
+        {!compact && (
+          <>
+            <div className="mx-0.5 h-4 w-px bg-slate-200 dark:bg-slate-700" />
+            <button
+              type="button"
+              onClick={() => setShowMinimap((v) => !v)}
+              title="Toggle mini-map"
+              className={`hidden h-7 w-7 items-center justify-center rounded-lg md:flex ${
+                showMinimap
+                  ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleQuickSvgDownload}
+              title="Download SVG diagram"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <ImageDown className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
       </div>
 
-      {/* Hint / Clear Selection pill */}
+      {/* Hint / Clear Selection pill (offset right of dev indicator) */}
       <div
         data-canvas-ui="true"
-        className="absolute bottom-3 left-3 flex items-center gap-2"
+        className="absolute bottom-3 left-14 flex items-center gap-2"
       >
         {hasSelection ? (
           <button

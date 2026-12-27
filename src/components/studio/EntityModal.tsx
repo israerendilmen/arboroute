@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { X } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { createUniqueId } from "@/lib/security";
 import {
   PROJECT_COLORS,
   SERVICE_COLORS,
@@ -216,7 +217,7 @@ export function EntityModal({
       if (!svcName.trim()) return;
       onSaveService(
         {
-          id: request.editing?.id ?? `svc-${Date.now()}`,
+          id: request.editing?.id ?? createUniqueId("svc"),
           name: svcName.trim(),
           baseUrl: svcBaseUrl.trim() || "/",
           owner: svcOwner.trim() || undefined,
@@ -230,7 +231,7 @@ export function EntityModal({
       const lat = epLatency.trim() ? Number(epLatency) : undefined;
       onSaveEndpoint(
         {
-          id: request.editing?.id ?? `ep-${Date.now()}`,
+          id: request.editing?.id ?? createUniqueId("ep"),
           serviceId: epServiceId,
           parentId: epParentId || null,
           method: epMethod,
@@ -251,7 +252,7 @@ export function EntityModal({
     } else if (request.kind === "edge") {
       if (!edgeFrom || !edgeTo || edgeFrom === edgeTo) return;
       onSaveEdge({
-        id: `edge-${Date.now()}`,
+        id: createUniqueId("edge"),
         fromEndpointId: edgeFrom,
         toEndpointId: edgeTo,
         relation: edgeRelation,
@@ -262,7 +263,7 @@ export function EntityModal({
       if (!prjName.trim()) return;
       onSaveProject(
         {
-          id: request.editing?.id ?? `prj-${Date.now()}`,
+          id: request.editing?.id ?? createUniqueId("prj"),
           name: prjName.trim(),
           type: prjType,
           environment: prjEnv.trim() || "production",
