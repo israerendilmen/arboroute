@@ -1,0 +1,694 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ChevronDown,
+  FileUp,
+  GitBranch,
+  Grid3X3,
+  ListTree,
+  Moon,
+  Plus,
+  RotateCcw,
+  Search,
+  Sun,
+  X,
+} from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+import { Logo } from "@/components/ui/Logo";
+import { ApiTreeCanvas } from "@/components/graph/ApiTreeCanvas";
+import { PRESET_DOCUMENTS } from "@/data/presets";
+import { validateApiTreeDocument } from "@/lib/graph";
+import type {
+  ApiEdge,
+  ApiEndpoint,
+  ApiService,
+  ApiTreeDocument,
+  CanvasFilters,
+  ConnectedProject,
+  HttpMethod,
+  SelectionTarget,
+  ViewMode,
+} from "@/types/apitree";
+import { BranchListView } from "./BranchListView";
+import { ProjectMatrixView } from "./ProjectMatrixView";
+import { InspectorDrawer } from "./InspectorDrawer";
+import { EntityModal, type ModalRequest } from "./EntityModal";
+import { ImportExportModal } from "./ImportExportModal";
+
+const STORAGE_KEY = "apitree.workspace.v1";
+
+function cloneDoc(doc: ApiTreeDocument): ApiTreeDocument {
+  return JSON.parse(JSON.stringify(doc)) as ApiTreeDocument;
+}
+
+function createBlankDoc(): ApiTreeDocument {
+  return {
+    id: `blank-${Date.now()}`,
+    name: "Untitled API Tree",
+    version: "0.1.0",
+    description: "Start by adding services, endpoints, and connected projects.",
+    updatedAt: new Date().toISOString().slice(0, 10),
+    services: [
+      {
+        id: "svc-core",
+        name: "Core API",
+        baseUrl: "https://api.example.com/v1",
+        description: "Primary service.",
+        color: "#0ea5e9",
+      },
+    ],
+    endpoints: [],
+    edges: [],
+    projects: [],
+  };
+}
+
+export function StudioWorkspace() {
+  const { theme, toggleTheme, locale, setLocale, t } = useApp();
+
+  const [doc, setDoc] = useState<ApiTreeDocument>(() =>
+    cloneDoc(PRESET_DOCUMENTS[0])
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("graph");
+  const [selection, setSelection] = useState<SelectionTarget>({
+    kind: "endpoint",
+    id: "ep-orders-create",
+  });
+  const [search, setSearch] = useState("");
+  const [filterServiceId, setFilterServiceId] = useState<string>("");
+  const [filterProjectId, setFilterProjectId] = useState<string>("");
+  const [filterMethod, setFilterMethod] = useState<string>("");
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [modalRequest, setModalRequest] = useState<ModalRequest | null>(null);
+  const [ioModalOpen, setIoModalOpen] = useState(false);
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const addMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Hydrate workspace from localStorage
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        const res = validateApiTreeDocument(parsed);
+        if (res.ok) {
+          setDoc(res.document);
+          setSelection(
+            res.document.endpoints[0]
+              ? { kind: "endpoint", id: res.document.endpoints[0].id }
+              : null
+          );
+        }
+      }
+    } catch {
+      // ignore invalid storage
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Auto-save workspace
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
+    } catch {
+      // ignore quota errors
+    }
+  }, [doc, hydrated]);
+
+  // Keyboard shortcuts: / or Cmd/Ctrl+K focuses search, Esc closes add menu
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT";
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "/" && !typing) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "Escape") {
+        setAddMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Close add menu on outside click
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (
+        addMenuRef.current &&
+        !addMenuRef.current.contains(e.target as Node)
+      ) {
+        setAddMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [addMenuOpen]);
+
+  const filters: CanvasFilters = useMemo(
+    () => ({
+      search,
+      serviceId: filterServiceId || null,
+      projectId: filterProjectId || null,
+      methods: filterMethod ? [filterMethod as HttpMethod] : undefined,
+    }),
+    [search, filterServiceId, filterProjectId, filterMethod]
+  );
+
+  const hasFilters = Boolean(
+    search.trim() || filterServiceId || filterProjectId || filterMethod
+  );
+
+  const deprecatedCount = useMemo(
+    () => doc.endpoints.filter((e) => e.status === "deprecated").length,
+    [doc.endpoints]
+  );
+
+  const touch = (next: ApiTreeDocument): ApiTreeDocument => ({
+    ...next,
+    updatedAt: new Date().toISOString().slice(0, 10),
+  });
+
+  const handleWorkspaceChange = (value: string) => {
+    if (value === "__blank__") {
+      const blank = createBlankDoc();
+      setDoc(blank);
+      setSelection({ kind: "service", id: blank.services[0].id });
+      return;
+    }
+    const preset = PRESET_DOCUMENTS.find((p) => p.id === value);
+    if (preset) {
+      const copy = cloneDoc(preset);
+      setDoc(copy);
+      setSelection(
+        copy.endpoints[0] ? { kind: "endpoint", id: copy.endpoints[0].id } : null
+      );
+    }
+  };
+
+  const handleResetPreset = () => {
+    const preset =
+      PRESET_DOCUMENTS.find((p) => p.id === doc.id) ?? PRESET_DOCUMENTS[0];
+    const copy = cloneDoc(preset);
+    setDoc(copy);
+    setSelection(
+      copy.endpoints[0] ? { kind: "endpoint", id: copy.endpoints[0].id } : null
+    );
+  };
+
+  // CRUD handlers
+  const handleSaveService = (svc: ApiService, isEdit: boolean) => {
+    setDoc((prev) =>
+      touch({
+        ...prev,
+        services: isEdit
+          ? prev.services.map((s) => (s.id === svc.id ? svc : s))
+          : [...prev.services, svc],
+      })
+    );
+    setSelection({ kind: "service", id: svc.id });
+  };
+
+  const handleDeleteService = (id: string) => {
+    if (!window.confirm(t.studio.inspector.confirmDelete)) return;
+    setDoc((prev) => {
+      const removedEpIds = new Set(
+        prev.endpoints.filter((e) => e.serviceId === id).map((e) => e.id)
+      );
+      return touch({
+        ...prev,
+        services: prev.services.filter((s) => s.id !== id),
+        endpoints: prev.endpoints.filter((e) => e.serviceId !== id),
+        edges: prev.edges.filter(
+          (ed) =>
+            !removedEpIds.has(ed.fromEndpointId) &&
+            !removedEpIds.has(ed.toEndpointId)
+        ),
+        projects: prev.projects.map((p) => ({
+          ...p,
+          endpointIds: p.endpointIds.filter((eid) => !removedEpIds.has(eid)),
+        })),
+      });
+    });
+    setSelection(null);
+  };
+
+  const handleSaveEndpoint = (ep: ApiEndpoint, isEdit: boolean) => {
+    setDoc((prev) =>
+      touch({
+        ...prev,
+        endpoints: isEdit
+          ? prev.endpoints.map((e) => (e.id === ep.id ? ep : e))
+          : [...prev.endpoints, ep],
+      })
+    );
+    setSelection({ kind: "endpoint", id: ep.id });
+  };
+
+  const handleDeleteEndpoint = (id: string) => {
+    if (!window.confirm(t.studio.inspector.confirmDelete)) return;
+    setDoc((prev) =>
+      touch({
+        ...prev,
+        endpoints: prev.endpoints
+          .filter((e) => e.id !== id)
+          .map((e) => (e.parentId === id ? { ...e, parentId: null } : e)),
+        edges: prev.edges.filter(
+          (ed) => ed.fromEndpointId !== id && ed.toEndpointId !== id
+        ),
+        projects: prev.projects.map((p) => ({
+          ...p,
+          endpointIds: p.endpointIds.filter((eid) => eid !== id),
+        })),
+      })
+    );
+    setSelection(null);
+  };
+
+  const handleSaveEdge = (edge: ApiEdge) => {
+    setDoc((prev) => touch({ ...prev, edges: [...prev.edges, edge] }));
+    setSelection({ kind: "endpoint", id: edge.fromEndpointId });
+  };
+
+  const handleDeleteEdge = (edgeId: string) => {
+    setDoc((prev) =>
+      touch({ ...prev, edges: prev.edges.filter((ed) => ed.id !== edgeId) })
+    );
+  };
+
+  const handleSaveProject = (prj: ConnectedProject, isEdit: boolean) => {
+    setDoc((prev) =>
+      touch({
+        ...prev,
+        projects: isEdit
+          ? prev.projects.map((p) => (p.id === prj.id ? prj : p))
+          : [...prev.projects, prj],
+      })
+    );
+    setSelection({ kind: "project", id: prj.id });
+  };
+
+  const handleDeleteProject = (id: string) => {
+    if (!window.confirm(t.studio.inspector.confirmDelete)) return;
+    setDoc((prev) =>
+      touch({
+        ...prev,
+        projects: prev.projects.filter((p) => p.id !== id),
+      })
+    );
+    setSelection(null);
+  };
+
+  const handleToggleProjectEndpoint = (projectId: string, endpointId: string) => {
+    setDoc((prev) =>
+      touch({
+        ...prev,
+        projects: prev.projects.map((p) => {
+          if (p.id !== projectId) return p;
+          const exists = p.endpointIds.includes(endpointId);
+          return {
+            ...p,
+            endpointIds: exists
+              ? p.endpointIds.filter((id) => id !== endpointId)
+              : [...p.endpointIds, endpointId],
+          };
+        }),
+      })
+    );
+  };
+
+  const handleImport = (imported: ApiTreeDocument) => {
+    setDoc(imported);
+    setFilterServiceId("");
+    setFilterProjectId("");
+    setFilterMethod("");
+    setSearch("");
+    setSelection(
+      imported.endpoints[0]
+        ? { kind: "endpoint", id: imported.endpoints[0].id }
+        : imported.services[0]
+          ? { kind: "service", id: imported.services[0].id }
+          : null
+    );
+  };
+
+  const isKnownPreset = PRESET_DOCUMENTS.some((p) => p.id === doc.id);
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#070b14] dark:text-slate-100">
+      {/* Top Bar */}
+      <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 dark:border-slate-800 dark:bg-[#0b1120]">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/" className="shrink-0">
+            <Logo />
+          </Link>
+          <span className="hidden h-5 w-px bg-slate-200 sm:block dark:bg-slate-800" />
+          <select
+            aria-label={t.studio.workspace}
+            value={isKnownPreset ? doc.id : "__current__"}
+            onChange={(e) => handleWorkspaceChange(e.target.value)}
+            className="max-w-[190px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            {!isKnownPreset && (
+              <option value="__current__">{doc.name}</option>
+            )}
+            {PRESET_DOCUMENTS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+            <option value="__blank__">+ {t.studio.blankWorkspace}</option>
+          </select>
+          <button
+            type="button"
+            onClick={handleResetPreset}
+            title={t.studio.resetPreset}
+            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 sm:inline-flex dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Center view switcher */}
+        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold dark:border-slate-800 dark:bg-slate-900">
+          {(
+            [
+              ["graph", t.studio.views.graph, GitBranch],
+              ["tree", t.studio.views.tree, ListTree],
+              ["matrix", t.studio.views.matrix, Grid3X3],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setViewMode(id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition ${
+                viewMode === id
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
+                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Right actions */}
+        <div className="flex items-center gap-1.5">
+          {/* Add dropdown */}
+          <div className="relative" ref={addMenuRef}>
+            <button
+              type="button"
+              onClick={() => setAddMenuOpen((v) => !v)}
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-sky-500 px-2.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t.studio.add}</span>
+              <ChevronDown className="h-3 w-3" />
+            </button>
+            {addMenuOpen && (
+              <div className="absolute right-0 z-50 mt-1.5 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setModalRequest({ kind: "service" });
+                  }}
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {t.studio.addService}
+                </button>
+                <button
+                  type="button"
+                  disabled={doc.services.length === 0}
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setModalRequest({ kind: "endpoint" });
+                  }}
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {t.studio.addEndpoint}
+                </button>
+                <button
+                  type="button"
+                  disabled={doc.endpoints.length < 2}
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setModalRequest({ kind: "edge" });
+                  }}
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {t.studio.addEdge}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setModalRequest({ kind: "project" });
+                  }}
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {t.studio.addProject}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIoModalOpen(true)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <FileUp className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">{t.studio.importExport}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLocale(locale === "en" ? "tr" : "en")}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {locale.toUpperCase()}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-3.5 w-3.5" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* Filter & Stats Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-2 text-xs sm:px-4 dark:border-slate-800/80 dark:bg-[#090f1d]">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="relative min-w-[180px] max-w-[260px] flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              ref={searchInputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.studio.searchPlaceholder}
+              className="h-8 w-full rounded-lg border border-slate-200 bg-white pr-2 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </div>
+
+          <select
+            value={filterServiceId}
+            onChange={(e) => setFilterServiceId(e.target.value)}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <option value="">{t.studio.filters.allServices}</option>
+            {doc.services.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filterProjectId}
+            onChange={(e) => setFilterProjectId(e.target.value)}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <option value="">{t.studio.filters.allProjects}</option>
+            {doc.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filterMethod}
+            onChange={(e) => setFilterMethod(e.target.value)}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2 font-mono text-xs text-slate-700 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <option value="">{t.studio.filters.allMethods}</option>
+            {["GET", "POST", "PUT", "PATCH", "DELETE", "WS", "WEBHOOK"].map(
+              (m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              )
+            )}
+          </select>
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setFilterServiceId("");
+                setFilterProjectId("");
+                setFilterMethod("");
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-sky-600 hover:bg-sky-500/10 dark:text-sky-400"
+            >
+              <X className="h-3.5 w-3.5" />
+              {t.studio.filters.clear}
+            </button>
+          )}
+        </div>
+
+        <div className="hidden items-center gap-3 font-mono text-[11px] text-slate-500 xl:flex dark:text-slate-400">
+          <span>
+            <strong className="text-slate-900 dark:text-white">
+              {doc.services.length}
+            </strong>{" "}
+            {t.studio.stats.services}
+          </span>
+          <span>
+            <strong className="text-slate-900 dark:text-white">
+              {doc.endpoints.length}
+            </strong>{" "}
+            {t.studio.stats.endpoints}
+          </span>
+          <span>
+            <strong className="text-slate-900 dark:text-white">
+              {doc.edges.length}
+            </strong>{" "}
+            {t.studio.stats.edges}
+          </span>
+          <span>
+            <strong className="text-slate-900 dark:text-white">
+              {doc.projects.length}
+            </strong>{" "}
+            {t.studio.stats.projects}
+          </span>
+          {deprecatedCount > 0 && (
+            <span className="rounded-full bg-rose-500/12 px-2 py-0.5 text-rose-600 dark:text-rose-300">
+              {deprecatedCount} {t.studio.stats.deprecated}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Main Split Workspace */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <main className="min-w-0 flex-1 overflow-hidden">
+          {viewMode === "graph" && (
+            <ApiTreeCanvas
+              document={doc}
+              filters={filters}
+              selection={selection}
+              onSelect={setSelection}
+              className="h-full w-full"
+            />
+          )}
+          {viewMode === "tree" && (
+            <BranchListView
+              document={doc}
+              filters={filters}
+              selection={selection}
+              onSelect={setSelection}
+            />
+          )}
+          {viewMode === "matrix" && (
+            <ProjectMatrixView
+              document={doc}
+              filters={filters}
+              selection={selection}
+              onSelect={setSelection}
+              onToggleLink={handleToggleProjectEndpoint}
+            />
+          )}
+        </main>
+
+        {/* Right Inspector Drawer */}
+        <div
+          className={`shrink-0 border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1120] ${
+            selection
+              ? "fixed inset-y-0 right-0 z-40 w-[340px] max-w-[92vw] shadow-2xl lg:static lg:z-auto lg:w-[360px] lg:shadow-none"
+              : "hidden lg:block lg:w-[320px]"
+          }`}
+        >
+          <InspectorDrawer
+            document={doc}
+            selection={selection}
+            onSelect={setSelection}
+            onClose={() => setSelection(null)}
+            onEditService={(svc) =>
+              setModalRequest({ kind: "service", editing: svc })
+            }
+            onDeleteService={handleDeleteService}
+            onEditEndpoint={(ep) =>
+              setModalRequest({ kind: "endpoint", editing: ep })
+            }
+            onDeleteEndpoint={handleDeleteEndpoint}
+            onEditProject={(prj) =>
+              setModalRequest({ kind: "project", editing: prj })
+            }
+            onDeleteProject={handleDeleteProject}
+            onAddEdgeFrom={(epId) =>
+              setModalRequest({ kind: "edge", defaultFromId: epId })
+            }
+            onDeleteEdge={handleDeleteEdge}
+            onToggleProjectEndpoint={handleToggleProjectEndpoint}
+          />
+        </div>
+      </div>
+
+      {modalRequest && (
+        <EntityModal
+          request={modalRequest}
+          document={doc}
+          onClose={() => setModalRequest(null)}
+          onSaveService={handleSaveService}
+          onSaveEndpoint={handleSaveEndpoint}
+          onSaveEdge={handleSaveEdge}
+          onSaveProject={handleSaveProject}
+        />
+      )}
+
+      {ioModalOpen && (
+        <ImportExportModal
+          document={doc}
+          onImport={handleImport}
+          onClose={() => setIoModalOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

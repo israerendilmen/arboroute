@@ -1,0 +1,664 @@
+import type {
+  AuthType,
+  EdgeRelationType,
+  EndpointStatus,
+  Locale,
+  ProjectType,
+} from "../types/apitree.ts";
+
+export interface Dictionary {
+  brandTagline: string;
+  nav: {
+    features: string;
+    studio: string;
+    github: string;
+    launchStudio: string;
+    home: string;
+  };
+  landing: {
+    badge: string;
+    heroTitlePrefix: string;
+    heroTitleAccent: string;
+    heroSubtitle: string;
+    primaryCta: string;
+    secondaryCta: string;
+    previewHint: string;
+    previewSelected: string;
+    featuresTitle: string;
+    featuresSubtitle: string;
+    features: Array<{ title: string; description: string }>;
+    howTitle: string;
+    steps: Array<{ title: string; description: string }>;
+    ossTitle: string;
+    ossSubtitle: string;
+    ossCloneLabel: string;
+    ossBadge: string;
+    footerNote: string;
+  };
+  studio: {
+    workspace: string;
+    blankWorkspace: string;
+    resetPreset: string;
+    searchPlaceholder: string;
+    views: {
+      graph: string;
+      tree: string;
+      matrix: string;
+    };
+    filters: {
+      allServices: string;
+      allProjects: string;
+      allMethods: string;
+      clear: string;
+    };
+    add: string;
+    addService: string;
+    addEndpoint: string;
+    addEdge: string;
+    addProject: string;
+    importExport: string;
+    stats: {
+      services: string;
+      endpoints: string;
+      edges: string;
+      projects: string;
+      deprecated: string;
+    };
+    canvas: {
+      colServices: string;
+      colEndpoints: string;
+      colProjects: string;
+      zoomIn: string;
+      zoomOut: string;
+      fit: string;
+      reset: string;
+      empty: string;
+      clearSelection: string;
+      clickHint: string;
+    };
+    tree: {
+      empty: string;
+      depsIn: string;
+      depsOut: string;
+      projects: string;
+    };
+    matrix: {
+      endpoint: string;
+      deprecatedWarning: string;
+      toggleHint: string;
+      empty: string;
+    };
+    inspector: {
+      close: string;
+      edit: string;
+      delete: string;
+      summary: string;
+      auth: string;
+      status: string;
+      rateLimit: string;
+      latency: string;
+      owner: string;
+      baseUrl: string;
+      environment: string;
+      repo: string;
+      notes: string;
+      upstream: string;
+      downstream: string;
+      noDeps: string;
+      addConnection: string;
+      connectedProjects: string;
+      consumedEndpoints: string;
+      endpointsInService: string;
+      impactedProjects: string;
+      requestExample: string;
+      responseExample: string;
+      copy: string;
+      copied: string;
+      emptyTitle: string;
+      emptyBody: string;
+      confirmDelete: string;
+    };
+    modal: {
+      cancel: string;
+      save: string;
+      create: string;
+      serviceTitleNew: string;
+      serviceTitleEdit: string;
+      endpointTitleNew: string;
+      endpointTitleEdit: string;
+      edgeTitleNew: string;
+      projectTitleNew: string;
+      projectTitleEdit: string;
+      name: string;
+      baseUrl: string;
+      owner: string;
+      description: string;
+      color: string;
+      service: string;
+      parentEndpoint: string;
+      none: string;
+      method: string;
+      path: string;
+      status: string;
+      auth: string;
+      rateLimit: string;
+      latencyMs: string;
+      summary: string;
+      notes: string;
+      fromEndpoint: string;
+      toEndpoint: string;
+      relation: string;
+      label: string;
+      asyncEdge: string;
+      projectType: string;
+      environment: string;
+      repoUrl: string;
+    };
+    io: {
+      title: string;
+      tabImport: string;
+      tabJson: string;
+      tabMermaid: string;
+      importHint: string;
+      uploadFile: string;
+      loadSample: string;
+      parsePreview: string;
+      applyImport: string;
+      detectedOpenApi: string;
+      detectedNative: string;
+      invalidJson: string;
+      downloadJson: string;
+      copyCode: string;
+      copied: string;
+    };
+  };
+  enums: {
+    status: Record<EndpointStatus, string>;
+    auth: Record<AuthType, string>;
+    relation: Record<EdgeRelationType, string>;
+    projectType: Record<ProjectType, string>;
+  };
+}
+
+export const dictionaries: Record<Locale, Dictionary> = {
+  en: {
+    brandTagline: "Interactive API topology & project impact map",
+    nav: {
+      features: "Features",
+      studio: "Studio",
+      github: "GitHub",
+      launchStudio: "Launch Studio",
+      home: "Home",
+    },
+    landing: {
+      badge: "Open Source · MIT License · Zero Backend",
+      heroTitlePrefix: "See every API branch,",
+      heroTitleAccent: "dependency & connected project.",
+      heroSubtitle:
+        "Map your company's or your own APIs on an interactive tree canvas. Understand what each endpoint does, how routes call or trigger each other, and which projects break before you ship a change.",
+      primaryCta: "Launch Studio",
+      secondaryCta: "View on GitHub",
+      previewHint: "Interactive preview — click any service, endpoint, or project to trace its blast radius.",
+      previewSelected: "Selected",
+      featuresTitle: "Everything teams need to read an API ecosystem",
+      featuresSubtitle:
+        "Built for developers, architects, and open-source maintainers who are tired of stale architecture diagrams.",
+      features: [
+        {
+          title: "Branch & Dependency Topology",
+          description:
+            "Organize services on the left, nested endpoint branches in the middle, and dependency arcs for calls, triggers, auth checks, and async events.",
+        },
+        {
+          title: "Instant Project Impact Audit",
+          description:
+            "Click any endpoint to highlight upstream callers, downstream targets, and every web, mobile, worker, or partner project affected by a change.",
+        },
+        {
+          title: "OpenAPI 3.x Import & Mermaid Export",
+          description:
+            "Drop in an OpenAPI 3.0/3.1 or Swagger 2.0 JSON spec to build a tree instantly, then export portable JSON or Mermaid diagrams for your README.",
+        },
+        {
+          title: "Local-First & Vercel Ready",
+          description:
+            "Your architecture stays in your browser with automatic localStorage persistence. Fork, self-host, or deploy to Vercel in one click.",
+        },
+      ],
+      howTitle: "How ApiTree works",
+      steps: [
+        {
+          title: "Import or define",
+          description:
+            "Start from a realistic preset, import an OpenAPI JSON file, or define services and endpoints directly inside Studio.",
+        },
+        {
+          title: "Connect branches & projects",
+          description:
+            "Link inter-endpoint dependencies and attach your frontend, mobile, CLI, cron, or partner projects in the graph or matrix view.",
+        },
+        {
+          title: "Inspect impact & share",
+          description:
+            "Spot deprecated routes still used by apps, inspect JSON payloads, and export clean Mermaid or JSON docs for your team.",
+        },
+      ],
+      ossTitle: "Open source & built to be forked",
+      ossSubtitle:
+        "Run ApiTree locally in seconds or deploy your own team instance on Vercel with built-in Web Analytics and Speed Insights.",
+      ossCloneLabel: "Run locally",
+      ossBadge: "MIT Licensed · Next.js + TypeScript",
+      footerNote: "Open-source API branch & dependency visualizer.",
+    },
+    studio: {
+      workspace: "Workspace",
+      blankWorkspace: "Blank Workspace",
+      resetPreset: "Reset Preset",
+      searchPlaceholder: "Search endpoints, paths, notes… (/)",
+      views: {
+        graph: "Tree Graph",
+        tree: "Branch List",
+        matrix: "Project Matrix",
+      },
+      filters: {
+        allServices: "All services",
+        allProjects: "All projects",
+        allMethods: "All methods",
+        clear: "Clear filters",
+      },
+      add: "Add",
+      addService: "New Service",
+      addEndpoint: "New Endpoint",
+      addEdge: "New Connection",
+      addProject: "New Project",
+      importExport: "Import / Export",
+      stats: {
+        services: "Services",
+        endpoints: "Endpoints",
+        edges: "Dependencies",
+        projects: "Projects",
+        deprecated: "Deprecated",
+      },
+      canvas: {
+        colServices: "API Services",
+        colEndpoints: "Endpoint Branches",
+        colProjects: "Connected Projects",
+        zoomIn: "Zoom in",
+        zoomOut: "Zoom out",
+        fit: "Fit view",
+        reset: "Reset 100%",
+        empty: "No nodes match your current filters.",
+        clearSelection: "Clear selection",
+        clickHint: "Click any node to trace connections · Drag to pan · Scroll to zoom",
+      },
+      tree: {
+        empty: "No endpoints match your current filters.",
+        depsIn: "in",
+        depsOut: "out",
+        projects: "projects",
+      },
+      matrix: {
+        endpoint: "Endpoint",
+        deprecatedWarning: "Deprecated endpoint still consumed by active project(s)",
+        toggleHint: "Click any cell to link or unlink a project from an endpoint.",
+        empty: "Add endpoints and projects to populate the matrix.",
+      },
+      inspector: {
+        close: "Close",
+        edit: "Edit",
+        delete: "Delete",
+        summary: "Summary",
+        auth: "Auth",
+        status: "Status",
+        rateLimit: "Rate limit",
+        latency: "Avg latency",
+        owner: "Owner",
+        baseUrl: "Base URL",
+        environment: "Environment",
+        repo: "Repository",
+        notes: "Notes",
+        upstream: "Upstream callers",
+        downstream: "Downstream dependencies",
+        noDeps: "None linked yet.",
+        addConnection: "Link dependency",
+        connectedProjects: "Connected projects",
+        consumedEndpoints: "Consumed endpoints",
+        endpointsInService: "Endpoints in service",
+        impactedProjects: "Projects depending on this service",
+        requestExample: "Request example",
+        responseExample: "Response example",
+        copy: "Copy",
+        copied: "Copied",
+        emptyTitle: "Select a node",
+        emptyBody:
+          "Click any service, endpoint, or connected project on the canvas to inspect details, trace dependencies, and edit links.",
+        confirmDelete: "Delete this item and its related links?",
+      },
+      modal: {
+        cancel: "Cancel",
+        save: "Save changes",
+        create: "Create",
+        serviceTitleNew: "Create API Service",
+        serviceTitleEdit: "Edit API Service",
+        endpointTitleNew: "Create Endpoint",
+        endpointTitleEdit: "Edit Endpoint",
+        edgeTitleNew: "Connect Endpoints",
+        projectTitleNew: "Create Connected Project",
+        projectTitleEdit: "Edit Connected Project",
+        name: "Name",
+        baseUrl: "Base URL",
+        owner: "Owner team",
+        description: "Description",
+        color: "Accent color",
+        service: "Service",
+        parentEndpoint: "Parent endpoint branch",
+        none: "None (root)",
+        method: "HTTP Method",
+        path: "Path",
+        status: "Status",
+        auth: "Authentication",
+        rateLimit: "Rate limit",
+        latencyMs: "Avg latency (ms)",
+        summary: "Purpose / Summary",
+        notes: "Implementation notes",
+        fromEndpoint: "Source endpoint",
+        toEndpoint: "Target endpoint",
+        relation: "Relationship",
+        label: "Custom label (optional)",
+        asyncEdge: "Async / event-driven (dashed line)",
+        projectType: "Project type",
+        environment: "Environment",
+        repoUrl: "Repository URL (optional)",
+      },
+      io: {
+        title: "Import & Export",
+        tabImport: "Import OpenAPI / JSON",
+        tabJson: "Export JSON",
+        tabMermaid: "Export Mermaid",
+        importHint:
+          "Paste an OpenAPI 3.0/3.1, Swagger 2.0, or ApiTree JSON document — or upload a .json file.",
+        uploadFile: "Upload .json file",
+        loadSample: "Load sample OpenAPI spec",
+        parsePreview: "Preview import",
+        applyImport: "Load into Studio",
+        detectedOpenApi: "Detected OpenAPI/Swagger spec",
+        detectedNative: "Detected ApiTree document",
+        invalidJson: "Invalid JSON syntax.",
+        downloadJson: "Download JSON",
+        copyCode: "Copy",
+        copied: "Copied",
+      },
+    },
+    enums: {
+      status: {
+        active: "Active",
+        beta: "Beta",
+        deprecated: "Deprecated",
+        planned: "Planned",
+      },
+      auth: {
+        none: "Public",
+        bearer: "Bearer JWT",
+        "api-key": "API Key",
+        oauth2: "OAuth 2.0",
+        "webhook-sig": "Webhook HMAC",
+        internal: "Internal mTLS",
+      },
+      relation: {
+        calls: "calls",
+        triggers: "triggers",
+        authenticates: "authenticates",
+        "reads-from": "reads from",
+        publishes: "publishes",
+      },
+      projectType: {
+        web: "Web App",
+        mobile: "Mobile App",
+        service: "Backend Service",
+        cli: "CLI Tool",
+        partner: "Partner SDK",
+        cron: "Worker / Cron",
+      },
+    },
+  },
+  tr: {
+    brandTagline: "Etkileşimli API topolojisi ve proje etki haritası",
+    nav: {
+      features: "Özellikler",
+      studio: "Stüdyo",
+      github: "GitHub",
+      launchStudio: "Stüdyoyu Aç",
+      home: "Ana Sayfa",
+    },
+    landing: {
+      badge: "Açık Kaynak · MIT Lisansı · Sunucusuz",
+      heroTitlePrefix: "Tüm API dallarını,",
+      heroTitleAccent: "bağlantıları ve projeleri tek bakışta gör.",
+      heroSubtitle:
+        "Firmaların veya kendi API'lerinin dallarını etkileşimli bir ağaç tuvalinde haritala. Hangi uç ne işe yarıyor, hangi uç hangisini tetikliyor ve bir değişiklikte hangi projeler etkileniyor anında incele.",
+      primaryCta: "Stüdyoyu Başlat",
+      secondaryCta: "GitHub'da Gör",
+      previewHint: "Canlı önizleme — bağlantıları ve etki alanını izlemek için herhangi bir servis, uç veya projeye tıkla.",
+      previewSelected: "Seçili",
+      featuresTitle: "Bir API ekosistemini okumak için ihtiyacın olan her şey",
+      featuresSubtitle:
+        "Güncel kalmayan statik diyagramlardan sıkılan geliştiriciler, mimarlar ve açık kaynak ekipleri için tasarlandı.",
+      features: [
+        {
+          title: "Dal ve Bağımlılık Topolojisi",
+          description:
+            "Solda servisler, ortada iç içe uç dalları; çağrı, tetikleme, kimlik doğrulama ve asenkron olay akışları için okunabilir bağlantı eğrileri.",
+        },
+        {
+          title: "Anında Proje Etki Analizi",
+          description:
+            "Herhangi bir uca tıkla; üst çağıranları, alt bağımlılıkları ve bu ucu kullanan tüm web, mobil, worker veya partner projelerini anında vurgula.",
+        },
+        {
+          title: "OpenAPI 3.x İçe Aktarım & Mermaid",
+          description:
+            "OpenAPI 3.0/3.1 veya Swagger 2.0 JSON şemanı yükleyip ağacı otomatik oluştur; ardından JSON ya da README için Mermaid diyagramı dışa aktar.",
+        },
+        {
+          title: "Yerel Öncelikli & Vercel Hazır",
+          description:
+            "Verilerin tarayıcıda localStorage ile otomatik saklanır. Forkla, kendi ortamında çalıştır ya da tek tıkla Vercel'de yayınla.",
+        },
+      ],
+      howTitle: "ApiTree nasıl çalışır?",
+      steps: [
+        {
+          title: "İçe aktar veya tanımla",
+          description:
+            "Hazır örnek mimarilerden biriyle başla, OpenAPI JSON yükle ya da Stüdyo içinde kendi servis ve uçlarını ekle.",
+        },
+        {
+          title: "Dalları ve projeleri bağla",
+          description:
+            "Uçlar arası bağımlılıkları çiz; web, mobil, CLI, cron veya partner projelerini ağaç ya da matris görünümünden eşleştir.",
+        },
+        {
+          title: "Etkileri analiz et ve paylaş",
+          description:
+            "Projelerin hâlâ kullandığı kullanımdan kalkmış (deprecated) uçları yakala, JSON örneklerini incele ve Mermaid/JSON olarak paylaş.",
+        },
+      ],
+      ossTitle: "Açık kaynak ve geliştirilmeye hazır",
+      ossSubtitle:
+        "ApiTree'yi saniyeler içinde yerelde çalıştır ya da yerleşik Vercel Analytics ve Speed Insights ile kendi ekibin için yayınla.",
+      ossCloneLabel: "Yerelde çalıştır",
+      ossBadge: "MIT Lisanslı · Next.js + TypeScript",
+      footerNote: "Açık kaynak API dal ve bağımlılık görselleştiricisi.",
+    },
+    studio: {
+      workspace: "Çalışma Alanı",
+      blankWorkspace: "Boş Alan",
+      resetPreset: "Örneği Sıfırla",
+      searchPlaceholder: "Uç, yol veya not ara… (/)",
+      views: {
+        graph: "Ağaç Grafiği",
+        tree: "Dal Listesi",
+        matrix: "Proje Matrisi",
+      },
+      filters: {
+        allServices: "Tüm servisler",
+        allProjects: "Tüm projeler",
+        allMethods: "Tüm metotlar",
+        clear: "Filtreleri temizle",
+      },
+      add: "Ekle",
+      addService: "Yeni Servis",
+      addEndpoint: "Yeni Uç",
+      addEdge: "Yeni Bağlantı",
+      addProject: "Yeni Proje",
+      importExport: "İçe / Dışa Aktar",
+      stats: {
+        services: "Servis",
+        endpoints: "Uç",
+        edges: "Bağlantı",
+        projects: "Proje",
+        deprecated: "Kullanımdan kalkmış",
+      },
+      canvas: {
+        colServices: "API Servisleri",
+        colEndpoints: "Uç Dalları",
+        colProjects: "Bağlı Projeler",
+        zoomIn: "Yakınlaştır",
+        zoomOut: "Uzaklaştır",
+        fit: "Sığdır",
+        reset: "100% Sıfırla",
+        empty: "Filtrelerle eşleşen düğüm bulunamadı.",
+        clearSelection: "Seçimi temizle",
+        clickHint: "Bağlantıları izlemek için düğüme tıkla · Sürükle: kaydır · Kaydır: yakınlaştır",
+      },
+      tree: {
+        empty: "Filtrelerle eşleşen uç bulunamadı.",
+        depsIn: "giriş",
+        depsOut: "çıkış",
+        projects: "proje",
+      },
+      matrix: {
+        endpoint: "Uç",
+        deprecatedWarning: "Kullanımdan kalkmış bu uç hâlâ aktif proje(ler) tarafından kullanılıyor",
+        toggleHint: "Bir projeyi uca bağlamak veya kaldırmak için hücreye tıkla.",
+        empty: "Matrisi görmek için uç ve proje ekle.",
+      },
+      inspector: {
+        close: "Kapat",
+        edit: "Düzenle",
+        delete: "Sil",
+        summary: "Özet",
+        auth: "Kimlik",
+        status: "Durum",
+        rateLimit: "Hız sınırı",
+        latency: "Ort. gecikme",
+        owner: "Sorumlu ekip",
+        baseUrl: "Temel URL",
+        environment: "Ortam",
+        repo: "Depo",
+        notes: "Notlar",
+        upstream: "Üst çağıranlar",
+        downstream: "Alt bağımlılıklar",
+        noDeps: "Henüz bağlantı yok.",
+        addConnection: "Bağlantı ekle",
+        connectedProjects: "Bağlı projeler",
+        consumedEndpoints: "Kullanılan uçlar",
+        endpointsInService: "Servisteki uçlar",
+        impactedProjects: "Bu servise bağlı projeler",
+        requestExample: "İstek örneği",
+        responseExample: "Yanıt örneği",
+        copy: "Kopyala",
+        copied: "Kopyalandı",
+        emptyTitle: "Bir düğüm seç",
+        emptyBody:
+          "Detayları görmek, bağımlılıkları izlemek ve proje bağlantılarını düzenlemek için tuvalden bir servis, uç veya projeye tıkla.",
+        confirmDelete: "Bu öğe ve ilişkili bağlantıları silinsin mi?",
+      },
+      modal: {
+        cancel: "İptal",
+        save: "Kaydet",
+        create: "Oluştur",
+        serviceTitleNew: "API Servisi Oluştur",
+        serviceTitleEdit: "API Servisini Düzenle",
+        endpointTitleNew: "Uç Oluştur",
+        endpointTitleEdit: "Ucu Düzenle",
+        edgeTitleNew: "Uçları Bağla",
+        projectTitleNew: "Bağlı Proje Oluştur",
+        projectTitleEdit: "Bağlı Projeyi Düzenle",
+        name: "Ad",
+        baseUrl: "Temel URL",
+        owner: "Sorumlu ekip",
+        description: "Açıklama",
+        color: "Vurgu rengi",
+        service: "Servis",
+        parentEndpoint: "Üst uç dalı",
+        none: "Yok (kök)",
+        method: "HTTP Metodu",
+        path: "Yol (Path)",
+        status: "Durum",
+        auth: "Kimlik doğrulama",
+        rateLimit: "Hız sınırı",
+        latencyMs: "Ort. gecikme (ms)",
+        summary: "Amaç / Özet",
+        notes: "Uygulama notları",
+        fromEndpoint: "Kaynak uç",
+        toEndpoint: "Hedef uç",
+        relation: "İlişki türü",
+        label: "Özel etiket (opsiyonel)",
+        asyncEdge: "Asenkron / olay tabanlı (kesikli çizgi)",
+        projectType: "Proje türü",
+        environment: "Ortam",
+        repoUrl: "Repo URL (opsiyonel)",
+      },
+      io: {
+        title: "İçe ve Dışa Aktar",
+        tabImport: "OpenAPI / JSON İçe Aktar",
+        tabJson: "JSON Dışa Aktar",
+        tabMermaid: "Mermaid Dışa Aktar",
+        importHint:
+          "OpenAPI 3.0/3.1, Swagger 2.0 veya ApiTree JSON belgesi yapıştır ya da .json dosyası yükle.",
+        uploadFile: ".json dosyası yükle",
+        loadSample: "Örnek OpenAPI yükle",
+        parsePreview: "Önizle",
+        applyImport: "Stüdyoya Yükle",
+        detectedOpenApi: "OpenAPI/Swagger şeması algılandı",
+        detectedNative: "ApiTree belgesi algılandı",
+        invalidJson: "Geçersiz JSON sözdizimi.",
+        downloadJson: "JSON İndir",
+        copyCode: "Kopyala",
+        copied: "Kopyalandı",
+      },
+    },
+    enums: {
+      status: {
+        active: "Aktif",
+        beta: "Beta",
+        deprecated: "Kullanımdan kalkmış",
+        planned: "Planlanan",
+      },
+      auth: {
+        none: "Açık",
+        bearer: "Bearer JWT",
+        "api-key": "API Anahtarı",
+        oauth2: "OAuth 2.0",
+        "webhook-sig": "Webhook HMAC",
+        internal: "İç mTLS",
+      },
+      relation: {
+        calls: "çağırır",
+        triggers: "tetikler",
+        authenticates: "doğrular",
+        "reads-from": "okur",
+        publishes: "yayınlar",
+      },
+      projectType: {
+        web: "Web Uygulaması",
+        mobile: "Mobil Uygulama",
+        service: "Arka Uç Servisi",
+        cli: "CLI Aracı",
+        partner: "Partner SDK",
+        cron: "Worker / Cron",
+      },
+    },
+  },
+};

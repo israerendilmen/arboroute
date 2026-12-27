@@ -1,0 +1,720 @@
+"use client";
+
+import React, { useState } from "react";
+import { X } from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+import {
+  PROJECT_COLORS,
+  SERVICE_COLORS,
+  type ApiEdge,
+  type ApiEndpoint,
+  type ApiService,
+  type ApiTreeDocument,
+  type AuthType,
+  type ConnectedProject,
+  type EdgeRelationType,
+  type EndpointStatus,
+  type HttpMethod,
+  type ProjectType,
+} from "@/types/apitree";
+
+export type ModalRequest =
+  | { kind: "service"; editing?: ApiService }
+  | { kind: "endpoint"; editing?: ApiEndpoint }
+  | { kind: "edge"; defaultFromId?: string }
+  | { kind: "project"; editing?: ConnectedProject };
+
+interface EntityModalProps {
+  request: ModalRequest;
+  document: ApiTreeDocument;
+  onClose: () => void;
+  onSaveService: (svc: ApiService, isEdit: boolean) => void;
+  onSaveEndpoint: (ep: ApiEndpoint, isEdit: boolean) => void;
+  onSaveEdge: (edge: ApiEdge) => void;
+  onSaveProject: (prj: ConnectedProject, isEdit: boolean) => void;
+}
+
+const METHODS: HttpMethod[] = [
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "WS",
+  "WEBHOOK",
+];
+const STATUSES: EndpointStatus[] = ["active", "beta", "deprecated", "planned"];
+const AUTHS: AuthType[] = [
+  "none",
+  "bearer",
+  "api-key",
+  "oauth2",
+  "webhook-sig",
+  "internal",
+];
+const RELATIONS: EdgeRelationType[] = [
+  "calls",
+  "triggers",
+  "authenticates",
+  "reads-from",
+  "publishes",
+];
+const PROJECT_TYPES: ProjectType[] = [
+  "web",
+  "mobile",
+  "service",
+  "cli",
+  "partner",
+  "cron",
+];
+
+const inputCls =
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
+
+export function EntityModal({
+  request,
+  document: doc,
+  onClose,
+  onSaveService,
+  onSaveEndpoint,
+  onSaveEdge,
+  onSaveProject,
+}: EntityModalProps) {
+  const { t } = useApp();
+
+  // Service fields
+  const [svcName, setSvcName] = useState(
+    request.kind === "service" ? request.editing?.name ?? "" : ""
+  );
+  const [svcBaseUrl, setSvcBaseUrl] = useState(
+    request.kind === "service"
+      ? request.editing?.baseUrl ?? "https://api.example.com/v1"
+      : "https://api.example.com/v1"
+  );
+  const [svcOwner, setSvcOwner] = useState(
+    request.kind === "service" ? request.editing?.owner ?? "" : ""
+  );
+  const [svcDesc, setSvcDesc] = useState(
+    request.kind === "service" ? request.editing?.description ?? "" : ""
+  );
+  const [svcColor, setSvcColor] = useState(
+    request.kind === "service"
+      ? request.editing?.color ?? SERVICE_COLORS[doc.services.length % SERVICE_COLORS.length]
+      : SERVICE_COLORS[0]
+  );
+
+  // Endpoint fields
+  const [epServiceId, setEpServiceId] = useState(
+    request.kind === "endpoint"
+      ? request.editing?.serviceId ?? doc.services[0]?.id ?? ""
+      : doc.services[0]?.id ?? ""
+  );
+  const [epParentId, setEpParentId] = useState(
+    request.kind === "endpoint" ? request.editing?.parentId ?? "" : ""
+  );
+  const [epMethod, setEpMethod] = useState<HttpMethod>(
+    request.kind === "endpoint" ? request.editing?.method ?? "GET" : "GET"
+  );
+  const [epPath, setEpPath] = useState(
+    request.kind === "endpoint" ? request.editing?.path ?? "/" : "/"
+  );
+  const [epName, setEpName] = useState(
+    request.kind === "endpoint" ? request.editing?.name ?? "" : ""
+  );
+  const [epSummary, setEpSummary] = useState(
+    request.kind === "endpoint" ? request.editing?.summary ?? "" : ""
+  );
+  const [epStatus, setEpStatus] = useState<EndpointStatus>(
+    request.kind === "endpoint" ? request.editing?.status ?? "active" : "active"
+  );
+  const [epAuth, setEpAuth] = useState<AuthType>(
+    request.kind === "endpoint" ? request.editing?.auth ?? "bearer" : "bearer"
+  );
+  const [epRateLimit, setEpRateLimit] = useState(
+    request.kind === "endpoint" ? request.editing?.rateLimit ?? "" : ""
+  );
+  const [epLatency, setEpLatency] = useState(
+    request.kind === "endpoint" && request.editing?.avgLatencyMs
+      ? String(request.editing.avgLatencyMs)
+      : ""
+  );
+  const [epNotes, setEpNotes] = useState(
+    request.kind === "endpoint" ? request.editing?.notes ?? "" : ""
+  );
+
+  // Edge fields
+  const [edgeFrom, setEdgeFrom] = useState(
+    request.kind === "edge"
+      ? request.defaultFromId ?? doc.endpoints[0]?.id ?? ""
+      : ""
+  );
+  const [edgeTo, setEdgeTo] = useState(
+    request.kind === "edge"
+      ? doc.endpoints.find((e) => e.id !== request.defaultFromId)?.id ??
+          doc.endpoints[0]?.id ??
+          ""
+      : ""
+  );
+  const [edgeRelation, setEdgeRelation] = useState<EdgeRelationType>("calls");
+  const [edgeLabel, setEdgeLabel] = useState("");
+  const [edgeAsync, setEdgeAsync] = useState(false);
+
+  // Project fields
+  const [prjName, setPrjName] = useState(
+    request.kind === "project" ? request.editing?.name ?? "" : ""
+  );
+  const [prjType, setPrjType] = useState<ProjectType>(
+    request.kind === "project" ? request.editing?.type ?? "web" : "web"
+  );
+  const [prjEnv, setPrjEnv] = useState(
+    request.kind === "project"
+      ? request.editing?.environment ?? "production"
+      : "production"
+  );
+  const [prjDesc, setPrjDesc] = useState(
+    request.kind === "project" ? request.editing?.description ?? "" : ""
+  );
+  const [prjRepo, setPrjRepo] = useState(
+    request.kind === "project" ? request.editing?.repoUrl ?? "" : ""
+  );
+  const [prjColor, setPrjColor] = useState(
+    request.kind === "project"
+      ? request.editing?.color ?? PROJECT_COLORS[doc.projects.length % PROJECT_COLORS.length]
+      : PROJECT_COLORS[0]
+  );
+
+  const title =
+    request.kind === "service"
+      ? request.editing
+        ? t.studio.modal.serviceTitleEdit
+        : t.studio.modal.serviceTitleNew
+      : request.kind === "endpoint"
+        ? request.editing
+          ? t.studio.modal.endpointTitleEdit
+          : t.studio.modal.endpointTitleNew
+        : request.kind === "edge"
+          ? t.studio.modal.edgeTitleNew
+          : request.editing
+            ? t.studio.modal.projectTitleEdit
+            : t.studio.modal.projectTitleNew;
+
+  const isEditing =
+    (request.kind === "service" ||
+      request.kind === "endpoint" ||
+      request.kind === "project") &&
+    Boolean(request.editing);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (request.kind === "service") {
+      if (!svcName.trim()) return;
+      onSaveService(
+        {
+          id: request.editing?.id ?? `svc-${Date.now()}`,
+          name: svcName.trim(),
+          baseUrl: svcBaseUrl.trim() || "/",
+          owner: svcOwner.trim() || undefined,
+          description: svcDesc.trim(),
+          color: svcColor,
+        },
+        Boolean(request.editing)
+      );
+    } else if (request.kind === "endpoint") {
+      if (!epPath.trim() || !epServiceId) return;
+      const lat = epLatency.trim() ? Number(epLatency) : undefined;
+      onSaveEndpoint(
+        {
+          id: request.editing?.id ?? `ep-${Date.now()}`,
+          serviceId: epServiceId,
+          parentId: epParentId || null,
+          method: epMethod,
+          path: epPath.trim(),
+          name: epName.trim() || `${epMethod} ${epPath.trim()}`,
+          summary: epSummary.trim(),
+          status: epStatus,
+          auth: epAuth,
+          rateLimit: epRateLimit.trim() || undefined,
+          avgLatencyMs: lat && Number.isFinite(lat) ? lat : undefined,
+          notes: epNotes.trim() || undefined,
+          requestExample: request.editing?.requestExample,
+          responseExample: request.editing?.responseExample,
+          tags: request.editing?.tags,
+        },
+        Boolean(request.editing)
+      );
+    } else if (request.kind === "edge") {
+      if (!edgeFrom || !edgeTo || edgeFrom === edgeTo) return;
+      onSaveEdge({
+        id: `edge-${Date.now()}`,
+        fromEndpointId: edgeFrom,
+        toEndpointId: edgeTo,
+        relation: edgeRelation,
+        label: edgeLabel.trim() || undefined,
+        async: edgeAsync,
+      });
+    } else {
+      if (!prjName.trim()) return;
+      onSaveProject(
+        {
+          id: request.editing?.id ?? `prj-${Date.now()}`,
+          name: prjName.trim(),
+          type: prjType,
+          environment: prjEnv.trim() || "production",
+          description: prjDesc.trim(),
+          repoUrl: prjRepo.trim() || undefined,
+          color: prjColor,
+          endpointIds: request.editing?.endpointIds ?? [],
+        },
+        Boolean(request.editing)
+      );
+    }
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0f172a]">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            {title}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="max-h-[75vh] space-y-4 overflow-y-auto p-5 text-xs">
+          {request.kind === "service" && (
+            <>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.name} *
+                </label>
+                <input
+                  required
+                  value={svcName}
+                  onChange={(e) => setSvcName(e.target.value)}
+                  placeholder="Orders API"
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.baseUrl}
+                  </label>
+                  <input
+                    value={svcBaseUrl}
+                    onChange={(e) => setSvcBaseUrl(e.target.value)}
+                    className={`${inputCls} font-mono text-xs`}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.owner}
+                  </label>
+                  <input
+                    value={svcOwner}
+                    onChange={(e) => setSvcOwner(e.target.value)}
+                    placeholder="Core Team"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.description}
+                </label>
+                <textarea
+                  rows={2}
+                  value={svcDesc}
+                  onChange={(e) => setSvcDesc(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.color}
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {SERVICE_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setSvcColor(c)}
+                      style={{ backgroundColor: c }}
+                      className={`h-7 w-7 rounded-full transition ${
+                        svcColor === c ? "ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-slate-900" : ""
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {request.kind === "endpoint" && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.service} *
+                  </label>
+                  <select
+                    value={epServiceId}
+                    onChange={(e) => {
+                      setEpServiceId(e.target.value);
+                      setEpParentId("");
+                    }}
+                    className={inputCls}
+                  >
+                    {doc.services.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.parentEndpoint}
+                  </label>
+                  <select
+                    value={epParentId}
+                    onChange={(e) => setEpParentId(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="">{t.studio.modal.none}</option>
+                    {doc.endpoints
+                      .filter(
+                        (e) =>
+                          e.serviceId === epServiceId &&
+                          e.id !== request.editing?.id
+                      )
+                      .map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.method} {e.path}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.method}
+                  </label>
+                  <select
+                    value={epMethod}
+                    onChange={(e) => setEpMethod(e.target.value as HttpMethod)}
+                    className={`${inputCls} font-mono`}
+                  >
+                    {METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-span-2">
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.path} *
+                  </label>
+                  <input
+                    required
+                    value={epPath}
+                    onChange={(e) => setEpPath(e.target.value)}
+                    placeholder="/orders/{id}"
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.name}
+                </label>
+                <input
+                  value={epName}
+                  onChange={(e) => setEpName(e.target.value)}
+                  placeholder="Get order details"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.summary}
+                </label>
+                <textarea
+                  rows={2}
+                  value={epSummary}
+                  onChange={(e) => setEpSummary(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.status}
+                  </label>
+                  <select
+                    value={epStatus}
+                    onChange={(e) => setEpStatus(e.target.value as EndpointStatus)}
+                    className={inputCls}
+                  >
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {t.enums.status[s]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.auth}
+                  </label>
+                  <select
+                    value={epAuth}
+                    onChange={(e) => setEpAuth(e.target.value as AuthType)}
+                    className={inputCls}
+                  >
+                    {AUTHS.map((a) => (
+                      <option key={a} value={a}>
+                        {t.enums.auth[a]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.rateLimit}
+                  </label>
+                  <input
+                    value={epRateLimit}
+                    onChange={(e) => setEpRateLimit(e.target.value)}
+                    placeholder="120 req/min"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.latencyMs}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={epLatency}
+                    onChange={(e) => setEpLatency(e.target.value)}
+                    placeholder="45"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.notes}
+                </label>
+                <textarea
+                  rows={2}
+                  value={epNotes}
+                  onChange={(e) => setEpNotes(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </>
+          )}
+
+          {request.kind === "edge" && (
+            <>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.fromEndpoint}
+                </label>
+                <select
+                  value={edgeFrom}
+                  onChange={(e) => setEdgeFrom(e.target.value)}
+                  className={`${inputCls} font-mono text-xs`}
+                >
+                  {doc.endpoints.map((ep) => (
+                    <option key={ep.id} value={ep.id}>
+                      {ep.method} {ep.path} — {ep.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.toEndpoint}
+                </label>
+                <select
+                  value={edgeTo}
+                  onChange={(e) => setEdgeTo(e.target.value)}
+                  className={`${inputCls} font-mono text-xs`}
+                >
+                  {doc.endpoints.map((ep) => (
+                    <option key={ep.id} value={ep.id}>
+                      {ep.method} {ep.path} — {ep.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.relation}
+                  </label>
+                  <select
+                    value={edgeRelation}
+                    onChange={(e) =>
+                      setEdgeRelation(e.target.value as EdgeRelationType)
+                    }
+                    className={inputCls}
+                  >
+                    {RELATIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {t.enums.relation[r]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.label}
+                  </label>
+                  <input
+                    value={edgeLabel}
+                    onChange={(e) => setEdgeLabel(e.target.value)}
+                    placeholder="verify token"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <label className="flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={edgeAsync}
+                  onChange={(e) => setEdgeAsync(e.target.checked)}
+                  className="h-4 w-4 rounded accent-sky-500"
+                />
+                {t.studio.modal.asyncEdge}
+              </label>
+            </>
+          )}
+
+          {request.kind === "project" && (
+            <>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.name} *
+                </label>
+                <input
+                  required
+                  value={prjName}
+                  onChange={(e) => setPrjName(e.target.value)}
+                  placeholder="Mobile App"
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.projectType}
+                  </label>
+                  <select
+                    value={prjType}
+                    onChange={(e) => setPrjType(e.target.value as ProjectType)}
+                    className={inputCls}
+                  >
+                    {PROJECT_TYPES.map((pt) => (
+                      <option key={pt} value={pt}>
+                        {t.enums.projectType[pt]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                    {t.studio.modal.environment}
+                  </label>
+                  <input
+                    value={prjEnv}
+                    onChange={(e) => setPrjEnv(e.target.value)}
+                    placeholder="production"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.repoUrl}
+                </label>
+                <input
+                  value={prjRepo}
+                  onChange={(e) => setPrjRepo(e.target.value)}
+                  placeholder="https://github.com/org/app"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.description}
+                </label>
+                <textarea
+                  rows={2}
+                  value={prjDesc}
+                  onChange={(e) => setPrjDesc(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.color}
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {PROJECT_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setPrjColor(c)}
+                      style={{ backgroundColor: c }}
+                      className={`h-7 w-7 rounded-full transition ${
+                        prjColor === c ? "ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-slate-900" : ""
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {t.studio.modal.cancel}
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+            >
+              {isEditing ? t.studio.modal.save : t.studio.modal.create}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
