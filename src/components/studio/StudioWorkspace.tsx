@@ -132,6 +132,12 @@ export function StudioWorkspace() {
     toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const addMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -714,6 +720,8 @@ export function StudioWorkspace() {
             <button
               key={id}
               type="button"
+              aria-label={label}
+              title={label}
               onClick={() => setViewMode(id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition ${
                 viewMode === id

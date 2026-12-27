@@ -687,7 +687,7 @@ export function ApiTreeCanvas({
       {!compact && layout.edgeCurves.length > 0 && (
         <div
           data-canvas-ui="true"
-          className="absolute top-3 right-3 hidden flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white/90 p-1 shadow-xs backdrop-blur-md md:flex dark:border-slate-800 dark:bg-slate-900/90"
+          className="absolute top-3 right-3 z-20 hidden flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white/90 p-1 shadow-xs backdrop-blur-md md:flex dark:border-slate-800 dark:bg-slate-900/90"
         >
           <button
             type="button"
@@ -733,9 +733,14 @@ export function ApiTreeCanvas({
           onClick={handleMinimapClick}
           title="Click to jump viewport"
           style={{ width: miniW, height: miniH }}
-          className="absolute right-3 bottom-14 hidden cursor-crosshair overflow-hidden rounded-xl border border-slate-200 bg-white/85 shadow-sm backdrop-blur-md md:block dark:border-slate-800 dark:bg-slate-900/85"
+          className="absolute right-3 bottom-14 z-20 hidden cursor-crosshair overflow-hidden rounded-xl border border-slate-200 bg-white/90 shadow-md backdrop-blur-md md:block dark:border-slate-700 dark:bg-slate-900/92"
         >
-          <svg width={miniW} height={miniH} className="pointer-events-none">
+          <svg
+            width={miniW}
+            height={miniH}
+            viewBox={`0 0 ${miniW} ${miniH}`}
+            className="pointer-events-none block"
+          >
             {layout.serviceNodes.map((n) => (
               <rect
                 key={`mm-s-${n.id}`}
@@ -789,7 +794,7 @@ export function ApiTreeCanvas({
       {/* Floating Zoom Toolbar */}
       <div
         data-canvas-ui="true"
-        className="absolute right-3 bottom-3 flex items-center gap-1 rounded-xl border border-slate-200 bg-white/90 p-1 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90"
+        className="absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-xl border border-slate-200 bg-white/90 p-1 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90"
       >
         <button
           type="button"
@@ -860,7 +865,7 @@ export function ApiTreeCanvas({
       {/* Hint / Clear Selection pill (offset right of dev indicator) */}
       <div
         data-canvas-ui="true"
-        className="absolute bottom-3 left-14 flex items-center gap-2"
+        className="absolute bottom-3 left-3 z-20 flex items-center gap-2"
       >
         {hasSelection ? (
           <button
