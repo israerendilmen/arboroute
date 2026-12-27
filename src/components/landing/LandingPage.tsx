@@ -39,6 +39,8 @@ const SUPPORTED_FORMATS = [
   "Postman v2.1",
   "GraphQL SDL",
   "cURL",
+  "Code Snippets",
+  "TypeScript SDK",
   "SVG Vector",
   "Mermaid",
   "Markdown",
@@ -108,9 +110,9 @@ export function LandingPage() {
           {
             icon: ShieldAlert,
             accent: "from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
-            title: "Sağlık Denetimi ve Kırıcı Değişiklik Simülatörü",
+            title: "Sağlık Denetimi, Kapsam ve Kırıcı Değişiklik Simülatörü",
             description:
-              "Aktif kullanılan deprecated uçlar, döngüsel bağımlılıklar, korumasız yazma uçları ve yavaş senkron zincirler için 0–100 skor ve Markdown geçiş listesi.",
+              "Aktif kullanılan deprecated uçlar, döngüsel bağımlılıklar, proje kapsam yüzdesi ve kimlik dağılımı için 0–100 skor ve Markdown geçiş listesi.",
           },
           {
             icon: GitCompareArrows,
@@ -122,16 +124,16 @@ export function LandingPage() {
           {
             icon: FileCode2,
             accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
-            title: "Çoklu Format İçe Aktarma",
+            title: "Sürükle-Bırak Çoklu Format İçe Aktarma",
             description:
-              "OpenAPI 3.0/3.1 (JSON veya YAML), Swagger 2.0, Postman v2.1 koleksiyonu, GraphQL SDL ve tekli/çoklu cURL komutlarını doğrudan içe aktar.",
+              "OpenAPI 3.0/3.1 (JSON veya YAML), Swagger 2.0, Postman v2.1, GraphQL SDL ve cURL dosyalarını doğrudan tuvale sürükleyip bırakın.",
           },
           {
             icon: ImageDown,
             accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
-            title: "Vektör SVG ve Dokümantasyon Çıktıları",
+            title: "Kod Örnekleri, TypeScript Tipleri ve SVG",
             description:
-              "Güvenli bağımsız SVG diyagramları (Açık/Koyu), OpenAPI 3.1 JSON, Mermaid flowchart, Markdown katalog ve sıkıştırılmış paylaşım bağlantıları.",
+              "Her uç için cURL, Fetch TS, Axios ve Python kod örnekleri üretin; TypeScript rota tipleri, SVG, OpenAPI 3.1, Mermaid ve Markdown dışa aktarın.",
           },
           {
             icon: ShieldCheck,
@@ -152,9 +154,9 @@ export function LandingPage() {
           {
             icon: ShieldAlert,
             accent: "from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
-            title: "Health Audit & Breaking-Change Simulator",
+            title: "Health Audit, Coverage & Breaking Simulator",
             description:
-              "Automated 0–100 score flagging deprecated routes in use, circular dependencies, unauthenticated mutations, and slow sync chains — with Markdown migration checklists.",
+              "Automated 0–100 score, project/docs coverage analytics, auth posture breakdown, and ready-to-paste Markdown migration checklists.",
           },
           {
             icon: GitCompareArrows,
@@ -166,16 +168,16 @@ export function LandingPage() {
           {
             icon: FileCode2,
             accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
-            title: "Multi-Format Spec Importers",
+            title: "Drag-and-Drop Multi-Format Importers",
             description:
-              "Import OpenAPI 3.0/3.1 (JSON or YAML), Swagger 2.0, Postman v2.1 collections, GraphQL SDL schemas, and raw single or multi-command cURL snippets.",
+              "Drop OpenAPI 3.0/3.1 (JSON/YAML), Swagger 2.0, Postman v2.1, GraphQL SDL, or cURL files directly into Studio to generate interactive trees.",
           },
           {
             icon: ImageDown,
             accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
-            title: "Vector SVG, Docs & Shareable URLs",
+            title: "Code Snippets, TS Types & SVG Export",
             description:
-              "Export standalone dark/light SVG diagrams, OpenAPI 3.1 JSON, Mermaid flowcharts, full Markdown catalogs, and deflate-compressed share links.",
+              "Copy shell-safe cURL, Fetch TS, Axios, and Python snippets per route. Export TypeScript SDK types, dark/light SVG diagrams, OpenAPI 3.1, Mermaid, and Markdown.",
           },
           {
             icon: ShieldCheck,

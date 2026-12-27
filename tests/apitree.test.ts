@@ -7,6 +7,7 @@ import {
   validateApiTreeDocument,
 } from "../src/lib/graph.ts";
 import {
+  computeApiCoverageMetrics,
   computeCallChainTrace,
   generateMigrationChecklistMarkdown,
   runArchitectureAudit,
@@ -39,7 +40,16 @@ import {
   SAMPLE_OPENAPI_SPEC,
 } from "../src/lib/openapi.ts";
 import { decodeTreeFromHash, encodeTreeToHash } from "../src/lib/share.ts";
-import { ACME_COMMERCE_PRESET, PRESET_DOCUMENTS } from "../src/data/presets.ts";
+import {
+  escapeShellSingleQuoted,
+  generateEndpointSnippet,
+  generateTypeScriptTypes,
+} from "../src/lib/snippets.ts";
+import {
+  ACME_COMMERCE_PRESET,
+  FINBANK_OPEN_BANKING_PRESET,
+  PRESET_DOCUMENTS,
+} from "../src/data/presets.ts";
 import type { ApiTreeDocument } from "../src/types/apitree.ts";
 
 test("computeImpactAnalysis traces upstream, downstream, and impacted projects", () => {
@@ -450,4 +460,69 @@ test("compareApiTrees detects breaking removals, auth tightening, and exports Ma
   assert.ok(md.includes("### Breaking Changes"));
   assert.ok(md.includes("/orders"));
   assert.ok(md.includes("Storefront Web"));
+});
+
+test("generateEndpointSnippet escapes shell payloads and supports cURL, Fetch, Axios, Python", () => {
+  assert.equal(escapeShellSingleQuoted("foo'bar\n$(evil)"), "foo'\\''bar$(evil)");
+
+  const ep = ACME_COMMERCE_PRESET.endpoints.find((e) => e.id === "ep-orders-create")!;
+  const svc = ACME_COMMERCE_PRESET.services.find((s) => s.id === ep.serviceId);
+
+  const curl = generateEndpointSnippet(ep, svc, "curl");
+  assert.ok(curl.startsWith("curl -X POST 'https://orders.acme.dev/v2/orders'"));
+  assert.ok(curl.includes("Authorization: Bearer <TOKEN>"));
+
+  const fetchCode = generateEndpointSnippet(ep, svc, "fetch");
+  assert.ok(fetchCode.includes("await fetch("));
+  assert.ok(fetchCode.includes("JSON.stringify("));
+
+  const axiosCode = generateEndpointSnippet(ep, svc, "axios");
+  assert.ok(axiosCode.includes("axios.request("));
+
+  const pyCode = generateEndpointSnippet(ep, svc, "python");
+  assert.ok(pyCode.includes("requests.request("));
+
+  const wsEp = ACME_COMMERCE_PRESET.endpoints.find((e) => e.method === "WS")!;
+  const wsFetch = generateEndpointSnippet(wsEp, svc, "fetch");
+  assert.ok(wsFetch.includes("new WebSocket(\"wss://"));
+});
+
+test("generateTypeScriptTypes exports valid route catalog types", () => {
+  const ts = generateTypeScriptTypes(FINBANK_OPEN_BANKING_PRESET);
+  assert.ok(ts.includes("export type ApiServiceId ="));
+  assert.ok(ts.includes("export type ConnectedProjectName ="));
+  assert.ok(ts.includes("export interface ApiRouteCatalog"));
+  assert.ok(ts.includes('"POST /payments/sepa-instant"'));
+  assert.ok(ts.includes('"Retail Banking Web"'));
+});
+
+test("computeApiCoverageMetrics computes bounded percentages and counts", () => {
+  const metrics = computeApiCoverageMetrics(FINBANK_OPEN_BANKING_PRESET);
+  assert.equal(metrics.totalEndpoints, FINBANK_OPEN_BANKING_PRESET.endpoints.length);
+  assert.ok(metrics.projectCoveragePct >= 0 && metrics.projectCoveragePct <= 100);
+  assert.ok(metrics.docsCompletenessPct >= 0 && metrics.docsCompletenessPct <= 100);
+  assert.ok((metrics.methodCounts.GET ?? 0) >= 1);
+  assert.ok((metrics.authCounts.oauth2 ?? 0) >= 1);
+});
+
+test("FINBANK_OPEN_BANKING_PRESET validates cleanly and GraphQL parser handles nested braces", () => {
+  const valid = validateApiTreeDocument(FINBANK_OPEN_BANKING_PRESET);
+  assert.equal(valid.ok, true);
+  assert.equal(PRESET_DOCUMENTS.length, 4);
+
+  const nestedGql = `
+type Query {
+  # Returns user info
+  viewer(filter: { role: ADMIN }): User!
+}
+type Mutation {
+  """Update profile settings"""
+  updateProfile(input: ProfileInput!): User!
+}
+`;
+  const doc = parseGraphQlSdlToApiTree(nestedGql, "Nested GQL");
+  assert.equal(doc.services.length, 2);
+  assert.equal(doc.endpoints.length, 2);
+
+  assert.throws(() => parseStructuredSpecText("a".repeat(2_000_005)));
 });
