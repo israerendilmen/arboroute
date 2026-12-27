@@ -1,31 +1,51 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Check,
+  Code2,
   Copy,
   FileCode2,
   GitBranch,
+  GitCompareArrows,
+  ImageDown,
   Layers,
   Radar,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
   Sparkles,
   Terminal,
+  Users,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { Navbar } from "@/components/ui/Navbar";
 import { GitHubIcon, Logo } from "@/components/ui/Logo";
 import { ApiTreeCanvas } from "@/components/graph/ApiTreeCanvas";
 import { PRESET_DOCUMENTS } from "@/data/presets";
+import { runArchitectureAudit } from "@/lib/audit";
 import { GITHUB_REPO_URL } from "@/lib/constants";
+import { computeImpactAnalysis } from "@/lib/graph";
 import type { SelectionTarget } from "@/types/apitree";
 
-const FEATURE_ICONS = [GitBranch, Radar, FileCode2, Layers];
 const CLONE_CMD = `git clone ${GITHUB_REPO_URL}.git\ncd apitree\nnpm install && npm run dev`;
 
+const SUPPORTED_FORMATS = [
+  "OpenAPI 3.x JSON",
+  "OpenAPI YAML",
+  "Swagger 2.0",
+  "Postman v2.1",
+  "GraphQL SDL",
+  "cURL",
+  "SVG Vector",
+  "Mermaid",
+  "Markdown",
+];
+
 export function LandingPage() {
-  const { t } = useApp();
+  const { locale, t } = useApp();
   const [presetIdx, setPresetIdx] = useState(0);
   const [selection, setSelection] = useState<SelectionTarget>({
     kind: "endpoint",
@@ -34,6 +54,11 @@ export function LandingPage() {
   const [copiedCmd, setCopiedCmd] = useState(false);
 
   const activeDoc = PRESET_DOCUMENTS[presetIdx];
+  const activeAudit = useMemo(() => runArchitectureAudit(activeDoc), [activeDoc]);
+  const activeImpact = useMemo(
+    () => computeImpactAnalysis(activeDoc, selection),
+    [activeDoc, selection]
+  );
 
   const handlePresetChange = (idx: number) => {
     setPresetIdx(idx);
@@ -70,6 +95,147 @@ export function LandingPage() {
     }
   };
 
+  const bentoCards =
+    locale === "tr"
+      ? [
+          {
+            icon: GitBranch,
+            accent: "from-sky-500/15 to-indigo-500/10 text-sky-600 dark:text-sky-400",
+            title: "3 Bölgeli Topoloji Tuvali ve Mini-Harita",
+            description:
+              "Servisler, iç içe uç dalları ve bağlı projeler tek tuvalde. İlişki filtresi, yakınlaştırma, mini-harita ve çift tıklamayla hızlı düzenleme.",
+          },
+          {
+            icon: ShieldAlert,
+            accent: "from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
+            title: "Sağlık Denetimi ve Kırıcı Değişiklik Simülatörü",
+            description:
+              "Aktif kullanılan deprecated uçlar, döngüsel bağımlılıklar, korumasız yazma uçları ve yavaş senkron zincirler için 0–100 skor ve Markdown geçiş listesi.",
+          },
+          {
+            icon: GitCompareArrows,
+            accent: "from-rose-500/15 to-orange-500/10 text-rose-600 dark:text-rose-400",
+            title: "Topoloji Diff ve PR Raporu",
+            description:
+              "İki şema veya çalışma alanını karşılaştır; silinen uçları, sıkılaşan kimlik doğrulamayı ve etkilenen projeleri tek tıkla PR raporuna dönüştür.",
+          },
+          {
+            icon: FileCode2,
+            accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
+            title: "Çoklu Format İçe Aktarma",
+            description:
+              "OpenAPI 3.0/3.1 (JSON veya YAML), Swagger 2.0, Postman v2.1 koleksiyonu, GraphQL SDL ve tekli/çoklu cURL komutlarını doğrudan içe aktar.",
+          },
+          {
+            icon: ImageDown,
+            accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
+            title: "Vektör SVG ve Dokümantasyon Çıktıları",
+            description:
+              "Güvenli bağımsız SVG diyagramları (Açık/Koyu), OpenAPI 3.1 JSON, Mermaid flowchart, Markdown katalog ve sıkıştırılmış paylaşım bağlantıları.",
+          },
+          {
+            icon: ShieldCheck,
+            accent: "from-violet-500/15 to-fuchsia-500/10 text-violet-600 dark:text-violet-400",
+            title: "Güvenli, Sunucusuz ve Apache-2.0",
+            description:
+              "Tüm şemalarınız tarayıcınızda kalır. Sıkı CSP başlıkları, URL/renk/SVG doğrulaması, ⌘K komut paleti ve Apache-2.0 marka koruması.",
+          },
+        ]
+      : [
+          {
+            icon: GitBranch,
+            accent: "from-sky-500/15 to-indigo-500/10 text-sky-600 dark:text-sky-400",
+            title: "3-Zone Topology Canvas & Mini-Map",
+            description:
+              "Services, nested endpoint branches, and connected projects on one pan-and-zoom canvas with relation filters, mini-map navigation, and double-click editing.",
+          },
+          {
+            icon: ShieldAlert,
+            accent: "from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
+            title: "Health Audit & Breaking-Change Simulator",
+            description:
+              "Automated 0–100 score flagging deprecated routes in use, circular dependencies, unauthenticated mutations, and slow sync chains — with Markdown migration checklists.",
+          },
+          {
+            icon: GitCompareArrows,
+            accent: "from-rose-500/15 to-orange-500/10 text-rose-600 dark:text-rose-400",
+            title: "Topology Diff & PR Changelog",
+            description:
+              "Compare any baseline spec or workspace against your active tree to catch breaking removals, auth changes, and impacted projects before shipping.",
+          },
+          {
+            icon: FileCode2,
+            accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
+            title: "Multi-Format Spec Importers",
+            description:
+              "Import OpenAPI 3.0/3.1 (JSON or YAML), Swagger 2.0, Postman v2.1 collections, GraphQL SDL schemas, and raw single or multi-command cURL snippets.",
+          },
+          {
+            icon: ImageDown,
+            accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
+            title: "Vector SVG, Docs & Shareable URLs",
+            description:
+              "Export standalone dark/light SVG diagrams, OpenAPI 3.1 JSON, Mermaid flowcharts, full Markdown catalogs, and deflate-compressed share links.",
+          },
+          {
+            icon: ShieldCheck,
+            accent: "from-violet-500/15 to-fuchsia-500/10 text-violet-600 dark:text-violet-400",
+            title: "Security-Hardened & Apache-2.0",
+            description:
+              "Zero-backend local-first architecture with strict CSP headers, URL/hex/XML sanitization, ⌘K command palette, Undo/Redo history, and Apache-2.0 licensing.",
+          },
+        ];
+
+  const personas =
+    locale === "tr"
+      ? [
+          {
+            icon: Layers,
+            title: "Platform Mimarları",
+            description:
+              "Mikroservis dalları arasındaki senkron ve asenkron bağımlılıkları tek haritada takip edip darboğazları erken görün.",
+          },
+          {
+            icon: Code2,
+            title: "API Geliştiricileri",
+            description:
+              "Bir ucu değiştirmeden veya kaldırmadan önce Diff ve Sağlık Denetimi ile etkilenen projeleri anında listeleyin.",
+          },
+          {
+            icon: Smartphone,
+            title: "Frontend & Mobil Ekipler",
+            description:
+              "Web, mobil ve partner uygulamalarının hangi uçlara bağlı olduğunu Proje Matrisi üzerinden net şekilde yönetin.",
+          },
+        ]
+      : [
+          {
+            icon: Layers,
+            title: "Platform Architects",
+            description:
+              "Keep microservice branches, sync call chains, and async webhook triggers readable in one living topology map.",
+          },
+          {
+            icon: Code2,
+            title: "API Maintainers",
+            description:
+              "Run Health Audits and Topology Diffs before deprecating or modifying a route, then copy PR-ready checklists.",
+          },
+          {
+            icon: Smartphone,
+            title: "Frontend & Mobile Teams",
+            description:
+              "See exactly which web, mobile, worker, or partner projects consume each endpoint via the interactive Project Matrix.",
+          },
+        ];
+
+  const healthBadgeCls =
+    activeAudit.score >= 90
+      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+      : activeAudit.score >= 70
+        ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+        : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#070b14] dark:text-slate-100">
       <Navbar />
@@ -78,7 +244,7 @@ export function LandingPage() {
       <section className="relative overflow-hidden border-b border-slate-200/70 dark:border-slate-800/70">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-40 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.16),transparent_65%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.14),transparent_65%)]"
+          className="pointer-events-none absolute inset-x-0 -top-40 h-[540px] bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.18),transparent_65%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.16),transparent_65%)]"
         />
         <div className="relative mx-auto max-w-7xl px-4 pt-14 pb-16 sm:px-6 lg:px-8 lg:pt-20 lg:pb-20">
           <div className="mx-auto max-w-3xl text-center">
@@ -88,7 +254,7 @@ export function LandingPage() {
             </div>
             <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08] dark:text-white">
               {t.landing.heroTitlePrefix}{" "}
-              <span className="bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-500 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-sky-500 via-emerald-500 to-violet-500 bg-clip-text text-transparent">
                 {t.landing.heroTitleAccent}
               </span>
             </h1>
@@ -112,6 +278,18 @@ export function LandingPage() {
                 <GitHubIcon className="h-4 w-4" />
                 {t.landing.secondaryCta}
               </a>
+            </div>
+
+            {/* Supported formats strip */}
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+              {SUPPORTED_FORMATS.map((fmt) => (
+                <span
+                  key={fmt}
+                  className="rounded-full border border-slate-200 bg-white/80 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400"
+                >
+                  {fmt}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -141,13 +319,21 @@ export function LandingPage() {
                   ))}
                 </div>
               </div>
-              <Link
-                href="/studio"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline dark:text-sky-400"
-              >
-                {t.nav.launchStudio}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex items-center gap-3">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold ${healthBadgeCls}`}
+                >
+                  <ShieldAlert className="h-3 w-3" />
+                  {activeAudit.score}/100 {activeAudit.grade}
+                </span>
+                <Link
+                  href="/studio"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                >
+                  {t.nav.launchStudio}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
 
             <div className="h-[460px] w-full sm:h-[520px]">
@@ -175,16 +361,24 @@ export function LandingPage() {
                   {t.landing.previewHint}
                 </span>
               )}
-              <span className="shrink-0 font-mono text-[10px] text-slate-400">
-                {activeDoc.services.length} svc · {activeDoc.endpoints.length} ep ·{" "}
-                {activeDoc.edges.length} links · {activeDoc.projects.length} prj
-              </span>
+              <div className="flex shrink-0 items-center gap-3 font-mono text-[10px] text-slate-400">
+                {selection && (
+                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                    <Radar className="h-3 w-3" />
+                    {activeImpact.affectedProjectIds.length} prj ·{" "}
+                    {activeImpact.highlightedEdgeIds.size} links
+                  </span>
+                )}
+                <span>
+                  {activeDoc.services.length} svc · {activeDoc.endpoints.length} ep
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Bento Features */}
+      {/* 6-Card Bento Features */}
       <section
         id="features"
         className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
@@ -198,26 +392,20 @@ export function LandingPage() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-5 sm:grid-cols-2">
-          {t.landing.features.map((feat, idx) => {
-            const Icon = FEATURE_ICONS[idx % FEATURE_ICONS.length];
-            const accent = [
-              "from-sky-500/15 to-indigo-500/10 text-sky-600 dark:text-sky-400",
-              "from-emerald-500/15 to-teal-500/10 text-emerald-600 dark:text-emerald-400",
-              "from-amber-500/15 to-orange-500/10 text-amber-600 dark:text-amber-400",
-              "from-violet-500/15 to-fuchsia-500/10 text-violet-600 dark:text-violet-400",
-            ][idx % 4];
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {bentoCards.map((feat) => {
+            const Icon = feat.icon;
             return (
               <div
                 key={feat.title}
                 className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-sky-500/35 hover:shadow-md dark:border-slate-800 dark:bg-[#0d1424]"
               >
                 <div
-                  className={`inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${accent}`}
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${feat.accent}`}
                 >
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
                   {feat.title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
@@ -229,8 +417,37 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* Built For Every Team */}
+      <section className="border-t border-slate-200/70 bg-white py-16 dark:border-slate-800/70 dark:bg-[#0a101d]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-10 flex items-center justify-center gap-2 text-xs font-bold tracking-wider text-sky-600 uppercase dark:text-sky-400">
+            <Users className="h-4 w-4" />
+            {locale === "tr" ? "Her ekip için tasarlandı" : "Built for every team"}
+          </div>
+          <div className="grid gap-6 md:grid-cols-3">
+            {personas.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-6 dark:border-slate-800 dark:bg-[#0f172a]"
+                >
+                  <Icon className="h-5 w-5 text-sky-500" />
+                  <h3 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                    {item.description}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* How it works */}
-      <section className="border-y border-slate-200/70 bg-white py-20 dark:border-slate-800/70 dark:bg-[#0a101d]">
+      <section className="border-y border-slate-200/70 bg-slate-50 py-20 dark:border-slate-800/70 dark:bg-[#070b14]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <h2 className="text-center text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             {t.landing.howTitle}
@@ -321,7 +538,7 @@ export function LandingPage() {
       <footer className="border-t border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#070b14]">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:px-6 lg:px-8 dark:text-slate-400">
           <div className="flex items-center gap-3">
-            <Logo />
+            <Logo showBadge />
             <span className="hidden text-slate-300 sm:inline dark:text-slate-700">
               |
             </span>
@@ -344,7 +561,7 @@ export function LandingPage() {
             >
               GitHub
             </a>
-            <span>Apache-2.0 License · 2026</span>
+            <span>Apache-2.0 · 2026</span>
           </div>
         </div>
       </footer>
