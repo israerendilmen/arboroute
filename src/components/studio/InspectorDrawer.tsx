@@ -6,6 +6,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Check,
+  Code2,
   Copy,
   ExternalLink,
   Link2,
@@ -21,6 +22,10 @@ import {
 } from "@/lib/audit";
 import { computeImpactAnalysis, getEdgeColor } from "@/lib/graph";
 import { sanitizeExternalUrl } from "@/lib/security";
+import {
+  generateEndpointSnippet,
+  type SnippetFormat,
+} from "@/lib/snippets";
 import type {
   ApiEndpoint,
   ApiService,
@@ -62,6 +67,7 @@ export function InspectorDrawer({
 }: InspectorDrawerProps) {
   const { t } = useApp();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [snippetFormat, setSnippetFormat] = useState<SnippetFormat>("curl");
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -99,6 +105,7 @@ export function InspectorDrawer({
     const outgoingEdges = doc.edges.filter((e) => e.fromEndpointId === ep.id);
     const trace = computeCallChainTrace(doc, ep.id);
     const migrationMd = generateMigrationChecklistMarkdown(doc, ep.id);
+    const snippetCode = generateEndpointSnippet(ep, svc, snippetFormat);
 
     return (
       <aside className="flex h-full flex-col overflow-hidden">
@@ -418,6 +425,56 @@ export function InspectorDrawer({
                 </>
               )}
             </button>
+          </section>
+
+          {/* Code Snippets */}
+          <section className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h4 className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <Code2 className="h-3 w-3 text-sky-500" />
+                {t.studio.snippets.title}
+              </h4>
+              <button
+                type="button"
+                onClick={() => copyText("snippet", snippetCode)}
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 hover:text-sky-500"
+              >
+                {copiedKey === "snippet" ? (
+                  <Check className="h-3 w-3 text-emerald-500" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copiedKey === "snippet"
+                  ? t.studio.snippets.copied
+                  : t.studio.snippets.copy}
+              </button>
+            </div>
+            <div className="mb-2 flex flex-wrap gap-1">
+              {(
+                [
+                  ["curl", t.studio.snippets.curl],
+                  ["fetch", t.studio.snippets.fetch],
+                  ["axios", t.studio.snippets.axios],
+                  ["python", t.studio.snippets.python],
+                ] as const
+              ).map(([fmt, lbl]) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => setSnippetFormat(fmt)}
+                  className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                    snippetFormat === fmt
+                      ? "bg-sky-500 text-slate-950"
+                      : "bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-950/70 dark:text-slate-400 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <pre className="max-h-[200px] overflow-auto rounded-lg border border-slate-200 bg-slate-950 p-2.5 font-mono text-[10.5px] leading-relaxed text-sky-200 dark:border-slate-800">
+              {snippetCode}
+            </pre>
           </section>
 
           {/* Request / Response Examples */}

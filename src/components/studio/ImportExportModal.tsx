@@ -39,9 +39,10 @@ import {
   parseOpenApiToApiTree,
   SAMPLE_OPENAPI_SPEC,
 } from "@/lib/openapi";
+import { generateTypeScriptTypes } from "@/lib/snippets";
 import type { ApiTreeDocument } from "@/types/apitree";
 
-type IoTab = "import" | "json" | "openapi" | "svg" | "mermaid" | "markdown";
+type IoTab = "import" | "json" | "openapi" | "svg" | "types" | "mermaid" | "markdown";
 type DetectedKind = "openapi" | "postman" | "graphql" | "curl" | "native";
 
 interface ImportExportModalProps {
@@ -78,6 +79,7 @@ export function ImportExportModal({
   const jsonExport = useMemo(() => JSON.stringify(doc, null, 2), [doc]);
   const openApiExport = useMemo(() => exportApiTreeToOpenApi(doc), [doc]);
   const svgExport = useMemo(() => exportApiTreeToSvg(doc, svgTheme), [doc, svgTheme]);
+  const tsTypesExport = useMemo(() => generateTypeScriptTypes(doc), [doc]);
   const mermaidExport = useMemo(() => exportApiTreeToMermaid(doc), [doc]);
   const markdownExport = useMemo(() => exportApiTreeToMarkdown(doc), [doc]);
 
@@ -233,6 +235,7 @@ export function ImportExportModal({
               ["json", t.studio.io.tabJson],
               ["openapi", t.studio.io.tabOpenApi],
               ["svg", t.studio.io.tabSvg],
+              ["types", t.studio.io.tabTypes],
               ["mermaid", t.studio.io.tabMermaid],
               ["markdown", t.studio.io.tabMarkdown],
             ] as const
@@ -478,6 +481,42 @@ export function ImportExportModal({
               </div>
               <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[10.5px] leading-relaxed text-cyan-300 dark:border-slate-800">
                 {svgExport}
+              </pre>
+            </div>
+          )}
+
+          {tab === "types" && (
+            <div className="space-y-3">
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopy("types", tsTypesExport)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {copiedKey === "types" ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedKey === "types" ? t.studio.io.copied : t.studio.io.copyCode}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDownload(
+                      tsTypesExport,
+                      `${slug}-types.ts`,
+                      "text/typescript"
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-sky-400"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {t.studio.io.downloadTypes}
+                </button>
+              </div>
+              <pre className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-sky-300 dark:border-slate-800">
+                {tsTypesExport}
               </pre>
             </div>
           )}
