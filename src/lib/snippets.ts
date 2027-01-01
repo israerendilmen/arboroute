@@ -5,7 +5,7 @@ import type {
   AuthType,
 } from "../types/apitree.ts";
 
-export type SnippetFormat = "curl" | "fetch" | "axios" | "python";
+export type SnippetFormat = "curl" | "fetch" | "axios" | "python" | "go";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH"]);
 
@@ -64,6 +64,9 @@ export function generateEndpointSnippet(
     const wsUrl = fullUrl.replace(/^http/i, "ws");
     if (format === "python") {
       return `# pip install websockets\nimport asyncio, websockets\n\nasync def connect():\n    async with websockets.connect("${escapeJsString(wsUrl)}") as ws:\n        print(await ws.recv())\n\nasyncio.run(connect())`;
+    }
+    if (format === "go") {
+      return `// go get github.com/gorilla/websocket\npackage main\n\nimport (\n\t"log"\n\t"github.com/gorilla/websocket"\n)\n\nfunc main() {\n\tconn, _, err := websocket.DefaultDialer.Dial("${escapeJsString(wsUrl)}", nil)\n\tif err != nil {\n\t\tlog.Fatal(err)\n\t}\n\tdefer conn.Close()\n\t_, msg, err := conn.ReadMessage()\n\tif err != nil {\n\t\tlog.Fatal(err)\n\t}\n\tlog.Printf("event: %s", msg)\n}`;
     }
     return `const ws = new WebSocket("${escapeJsString(wsUrl)}");\nws.onmessage = (event) => {\n  console.log("event:", JSON.parse(event.data));\n};`;
   }
@@ -128,6 +131,45 @@ export function generateEndpointSnippet(
     return parts.join("\n");
   }
 
+  if (format === "go") {
+    const goLines: string[] = [
+      `package main`,
+      ``,
+      `import (`,
+      ...(hasBody ? [`\t"bytes"`] : []),
+      `\t"fmt"`,
+      `\t"io"`,
+      `\t"net/http"`,
+      `)`,
+      ``,
+      `func main() {`,
+      hasBody
+        ? `\tpayload := bytes.NewBufferString(${JSON.stringify(stripControlChars(rawBody))})`
+        : ``,
+      hasBody
+        ? `\treq, err := http.NewRequest("${method}", "${escapeJsString(fullUrl)}", payload)`
+        : `\treq, err := http.NewRequest("${method}", "${escapeJsString(fullUrl)}", nil)`,
+      `\tif err != nil {`,
+      `\t\tpanic(err)`,
+      `\t}`,
+      ...(authHeader
+        ? [
+            `\treq.Header.Set("${escapeJsString(authHeader[0])}", "${escapeJsString(authHeader[1])}")`,
+          ]
+        : []),
+      ...(hasBody ? [`\treq.Header.Set("Content-Type", "application/json")`] : []),
+      `\tresp, err := http.DefaultClient.Do(req)`,
+      `\tif err != nil {`,
+      `\t\tpanic(err)`,
+      `\t}`,
+      `\tdefer resp.Body.Close()`,
+      `\tbody, _ := io.ReadAll(resp.Body)`,
+      `\tfmt.Println(resp.Status, string(body))`,
+      `}`,
+    ];
+    return goLines.filter((line, idx) => !(line === "" && idx > 0 && !hasBody && idx === 10)).join("\n");
+  }
+
   // Python requests
   const pyHeaders: string[] = [];
   if (authHeader) {
@@ -138,10 +180,41 @@ export function generateEndpointSnippet(
     pyParts.push(`    headers={`, ...pyHeaders, `    },`);
   }
   if (hasBody) {
-    pyParts.push(`    json=${indentJson(rawBody, 4)},`);
+    pyParts.push(`    json=${formatPythonJson(rawBody, 4)},`);
   }
   pyParts.push(`    timeout=15,`, `)`, `response.raise_for_status()`, `data = response.json()`);
   return pyParts.join("\n");
+}
+
+function toPythonLiteral(value: unknown, depth: number, baseIndent: number): string {
+  if (value === null || value === undefined) return "None";
+  if (typeof value === "boolean") return value ? "True" : "False";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "None";
+  if (typeof value === "string") return JSON.stringify(value);
+  const pad = " ".repeat(baseIndent + (depth + 1) * 2);
+  const closePad = " ".repeat(baseIndent + depth * 2);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "[]";
+    const items = value.map((v) => `${pad}${toPythonLiteral(v, depth + 1, baseIndent)}`);
+    return `[\n${items.join(",\n")},\n${closePad}]`;
+  }
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 0) return "{}";
+    const pairs = entries.map(
+      ([k, v]) => `${pad}${JSON.stringify(k)}: ${toPythonLiteral(v, depth + 1, baseIndent)}`
+    );
+    return `{\n${pairs.join(",\n")},\n${closePad}}`;
+  }
+  return "None";
+}
+
+function formatPythonJson(raw: string, baseIndent: number): string {
+  try {
+    return toPythonLiteral(JSON.parse(raw), 0, baseIndent);
+  } catch {
+    return JSON.stringify(raw);
+  }
 }
 
 function indentJson(raw: string, spaces: number): string {

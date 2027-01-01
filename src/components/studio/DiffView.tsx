@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertOctagon,
   AlertTriangle,
@@ -18,11 +18,15 @@ import { PRESET_DOCUMENTS } from "@/data/presets";
 import { compareApiTrees, exportDiffToMarkdown } from "@/lib/diff";
 import { validateApiTreeDocument } from "@/lib/graph";
 import {
+  isAsyncApiSpec,
   isCurlInput,
   isGraphQlSdl,
+  isHarArchive,
   isPostmanCollection,
+  parseAsyncApiToApiTree,
   parseCurlCommandsToApiTree,
   parseGraphQlSdlToApiTree,
+  parseHarToApiTree,
   parsePostmanToApiTree,
   parseStructuredSpecText,
 } from "@/lib/importers";
@@ -61,6 +65,14 @@ export function DiffView({
     "all"
   );
   const [copiedMd, setCopiedMd] = useState(false);
+
+  // Keep baseline distinct from active workspace when switching presets
+  useEffect(() => {
+    if (baselineId === currentDoc.id) {
+      const alt = PRESET_DOCUMENTS.find((p) => p.id !== currentDoc.id);
+      if (alt) setBaselineId(alt.id);
+    }
+  }, [baselineId, currentDoc.id]);
 
   const baselineOptions = useMemo(() => {
     const presetIds = new Set(PRESET_DOCUMENTS.map((p) => p.id));
@@ -128,6 +140,14 @@ export function DiffView({
       const parsed = parseStructuredSpecText(trimmed);
       if (isOpenApiSpec(parsed)) {
         setCustomBaseline(parseOpenApiToApiTree(parsed, "Baseline OpenAPI"));
+        return;
+      }
+      if (isAsyncApiSpec(parsed)) {
+        setCustomBaseline(parseAsyncApiToApiTree(parsed, "Baseline AsyncAPI"));
+        return;
+      }
+      if (isHarArchive(parsed)) {
+        setCustomBaseline(parseHarToApiTree(parsed, "Baseline HAR"));
         return;
       }
       if (isPostmanCollection(parsed)) {
@@ -203,7 +223,7 @@ export function DiffView({
             >
               {baselineOptions.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.name} ({o.doc.endpoints.length} ep)
+                  {o.name} ({o.doc.endpoints.length} {t.studio.diff.endpointsShort})
                 </option>
               ))}
             </select>
@@ -334,7 +354,8 @@ export function DiffView({
                           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${badgeCls}`}
                         >
                           <Icon className="h-3 w-3" />
-                          {item.kind} · {item.severity}
+                          {t.studio.diff.kinds[item.kind]} ·{" "}
+                          {t.studio.diff.severities[item.severity]}
                         </span>
                         <MethodBadge method={item.method} size="xs" />
                         <span
@@ -376,7 +397,7 @@ export function DiffView({
                       {item.impactedProjectNames.length > 0 && (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                           <span className="text-[10px] font-semibold text-slate-400 uppercase">
-                            Projects:
+                            {t.studio.diff.projectsPrefix}:
                           </span>
                           {item.impactedProjectNames.map((name) => (
                             <span

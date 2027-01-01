@@ -2,6 +2,7 @@ import YAML from "yaml";
 import {
   PROJECT_COLORS,
   SERVICE_COLORS,
+  type ApiEdge,
   type ApiEndpoint,
   type ApiService,
   type ApiTreeDocument,
@@ -216,6 +217,9 @@ export function parsePostmanToApiTree(input: unknown): ApiTreeDocument {
     const key = makeSlug(safeName);
     let svc = serviceMap.get(key);
     if (!svc) {
+      if (services.length >= DOCUMENT_LIMITS.maxServices) {
+        return services[0];
+      }
       svc = {
         id: `svc-${key}`,
         name: safeName,
@@ -229,10 +233,23 @@ export function parsePostmanToApiTree(input: unknown): ApiTreeDocument {
     return svc;
   };
 
-  const walkItems = (items: PostmanItem[], folderName: string, folderDesc = "") => {
+  const MAX_FOLDER_DEPTH = 16;
+  const walkItems = (
+    items: PostmanItem[],
+    folderName: string,
+    folderDesc = "",
+    depth = 0
+  ) => {
+    if (depth > MAX_FOLDER_DEPTH) return;
     for (const item of items) {
+      if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) return;
       if (Array.isArray(item.item) && item.item.length > 0) {
-        walkItems(item.item, item.name?.trim() || folderName, item.description ?? folderDesc);
+        walkItems(
+          item.item,
+          item.name?.trim() || folderName,
+          item.description ?? folderDesc,
+          depth + 1
+        );
         continue;
       }
       if (!item.request) continue;
@@ -349,6 +366,7 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
   const usedIds = new Set<string>();
 
   for (const chunk of chunks) {
+    if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
     const tokens = tokenizeShell(chunk);
     let method: HttpMethod | null = null;
     let urlStr = "";
@@ -404,14 +422,18 @@ export function parseCurlCommandsToApiTree(rawText: string): ApiTreeDocument {
     const svcKey = makeSlug(hostLabel);
     let svc = serviceByHost.get(svcKey);
     if (!svc) {
-      svc = {
-        id: `svc-${svcKey}`,
-        name: hostLabel,
-        baseUrl,
-        description: `Endpoints imported from cURL commands targeting ${hostLabel}.`,
-        color: SERVICE_COLORS[serviceByHost.size % SERVICE_COLORS.length],
-      };
-      serviceByHost.set(svcKey, svc);
+      if (serviceByHost.size >= DOCUMENT_LIMITS.maxServices) {
+        svc = serviceByHost.values().next().value!;
+      } else {
+        svc = {
+          id: `svc-${svcKey}`,
+          name: hostLabel,
+          baseUrl,
+          description: `Endpoints imported from cURL commands targeting ${hostLabel}.`,
+          color: SERVICE_COLORS[serviceByHost.size % SERVICE_COLORS.length],
+        };
+        serviceByHost.set(svcKey, svc);
+      }
     }
 
     const finalMethod: HttpMethod = method ?? "GET";
@@ -641,6 +663,7 @@ export function parseGraphQlSdlToApiTree(
     });
 
     for (const f of fields) {
+      if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
       const signature = f.args ? `(${f.args})` : "";
       const exampleOp = `${spec.opKeyword} {\n  ${f.name}${f.args ? "(...)" : ""} {\n    id\n  }\n}`;
       endpoints.push({
@@ -722,3 +745,636 @@ type Subscription {
   # Streams real-time deployment status updates
   deploymentUpdated(projectId: ID!): DeploymentEvent!
 }`;
+
+// --- AsyncAPI 2.x / 3.0 Importer ---
+
+interface AsyncApiMessage {
+  summary?: string;
+  description?: string;
+  payload?: {
+    examples?: unknown[];
+    example?: unknown;
+  };
+  examples?: Array<{ payload?: unknown }>;
+}
+
+interface AsyncApiOperation {
+  action?: string;
+  summary?: string;
+  description?: string;
+  operationId?: string;
+  channel?: { $ref?: string } | string;
+  messages?: Array<{ $ref?: string } | AsyncApiMessage>;
+  message?: AsyncApiMessage;
+  tags?: Array<{ name?: string } | string>;
+}
+
+interface AsyncApiChannel {
+  address?: string;
+  description?: string;
+  summary?: string;
+  publish?: AsyncApiOperation;
+  subscribe?: AsyncApiOperation;
+  messages?: Record<string, AsyncApiMessage>;
+}
+
+interface AsyncApiDocument {
+  asyncapi?: string;
+  info?: {
+    title?: string;
+    version?: string;
+    description?: string;
+  };
+  servers?: Record<string, { url?: string; host?: string; protocol?: string }>;
+  channels?: Record<string, AsyncApiChannel>;
+  operations?: Record<string, AsyncApiOperation>;
+}
+
+function extractAsyncExample(msg?: AsyncApiMessage): string | undefined {
+  if (!msg || typeof msg !== "object") return undefined;
+  const candidate =
+    msg.examples?.[0]?.payload ??
+    msg.payload?.example ??
+    msg.payload?.examples?.[0];
+  if (candidate === undefined) return undefined;
+  try {
+    const raw =
+      typeof candidate === "string"
+        ? candidate
+        : JSON.stringify(candidate, null, 2);
+    return sanitizeText(raw, 8000) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function isAsyncApiSpec(input: unknown): boolean {
+  if (!input || typeof input !== "object") return false;
+  const obj = input as Record<string, unknown>;
+  if (typeof obj.asyncapi !== "string") return false;
+  return Boolean(
+    (obj.channels && typeof obj.channels === "object") ||
+      (obj.operations && typeof obj.operations === "object")
+  );
+}
+
+export function parseAsyncApiToApiTree(
+  input: unknown,
+  fallbackName = "AsyncAPI Event Topology"
+): ApiTreeDocument {
+  if (!isAsyncApiSpec(input)) {
+    throw new Error(
+      "Input is not a valid AsyncAPI 2.x/3.0 specification (missing asyncapi version or channels)."
+    );
+  }
+  const spec = input as AsyncApiDocument;
+  const firstServer = spec.servers ? Object.values(spec.servers)[0] : undefined;
+  const rawBase =
+    firstServer?.url ??
+    (firstServer?.host
+      ? `${firstServer.protocol || "wss"}://${firstServer.host}`
+      : "/events");
+  const baseUrl =
+    /^wss?:\/\//i.test(rawBase) || /^amqp/i.test(rawBase) || /^kafka/i.test(rawBase)
+      ? sanitizeText(rawBase, 512)
+      : sanitizeBaseUrl(rawBase);
+
+  const serviceByKey = new Map<string, ApiService>();
+  const endpoints: ApiEndpoint[] = [];
+  const edges: ApiEdge[] = [];
+  const usedIds = new Set<string>();
+  const publishersByChannel = new Map<string, string[]>();
+  const subscribersByChannel = new Map<string, string[]>();
+
+  const ensureService = (groupName: string): ApiService => {
+    const safe = sanitizeText(groupName, 120) || "Events";
+    const key = makeSlug(safe);
+    let svc = serviceByKey.get(key);
+    if (!svc) {
+      if (serviceByKey.size >= DOCUMENT_LIMITS.maxServices) {
+        return serviceByKey.values().next().value!;
+      }
+      svc = {
+        id: `svc-async-${key}`,
+        name: safe,
+        baseUrl,
+        description: `Event-driven channels grouped under "${safe}".`,
+        color: SERVICE_COLORS[(serviceByKey.size + 1) % SERVICE_COLORS.length],
+      };
+      serviceByKey.set(key, svc);
+    }
+    return svc;
+  };
+
+  const inferChannelGroup = (channelName: string): string => {
+    const seg = channelName
+      .split(/[/.:]+/)
+      .find((part) => part && !part.startsWith("{"));
+    if (!seg) return "Events";
+    return seg.charAt(0).toUpperCase() + seg.slice(1);
+  };
+
+  const channelEntries = Object.entries(spec.channels ?? {});
+  const isV3 = /^3\./.test(spec.asyncapi ?? "") || Boolean(spec.operations);
+
+  if (isV3 && spec.operations && typeof spec.operations === "object") {
+    for (const [opName, op] of Object.entries(spec.operations)) {
+      if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
+      if (!op || typeof op !== "object") continue;
+      let channelKey = "";
+      if (typeof op.channel === "string") {
+        channelKey = op.channel;
+      } else if (op.channel && typeof op.channel.$ref === "string") {
+        const refParts = op.channel.$ref.split("/");
+        channelKey = decodeURIComponent(refParts[refParts.length - 1] ?? "").replace(
+          /~1/g,
+          "/"
+        );
+      }
+      const ch = spec.channels?.[channelKey];
+      const address = sanitizeText(ch?.address ?? channelKey ?? opName, 256) || opName;
+      const group = inferChannelGroup(address);
+      const svc = ensureService(group);
+      const isSend = (op.action ?? "").toLowerCase() === "send";
+      const method: HttpMethod = isSend ? "WEBHOOK" : "WS";
+      const epId = createUniqueId(`ep-async-${makeSlug(opName)}`, usedIds);
+      const firstMsg =
+        ch?.messages && typeof ch.messages === "object"
+          ? Object.values(ch.messages)[0]
+          : undefined;
+      const path = address.startsWith("/") ? address : `/${address}`;
+
+      endpoints.push({
+        id: epId,
+        serviceId: svc.id,
+        parentId: null,
+        method,
+        path: sanitizeText(path, 512),
+        name: sanitizeText(op.summary ?? opName, 160) || opName,
+        summary: sanitizeText(
+          op.description ?? ch?.description ?? ch?.summary ?? "",
+          1000
+        ),
+        status: "active",
+        auth: isSend ? "webhook-sig" : "bearer",
+        tags: ["asyncapi", isSend ? "publish" : "subscribe"],
+        requestExample: extractAsyncExample(firstMsg),
+      });
+
+      const listMap = isSend ? publishersByChannel : subscribersByChannel;
+      if (!listMap.has(address)) listMap.set(address, []);
+      listMap.get(address)!.push(epId);
+    }
+  } else {
+    for (const [channelName, ch] of channelEntries) {
+      if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
+      if (!ch || typeof ch !== "object") continue;
+      const address = sanitizeText(ch.address ?? channelName, 256) || channelName;
+      const group = inferChannelGroup(address);
+      const svc = ensureService(group);
+      const path = address.startsWith("/") ? address : `/${address}`;
+
+      const ops: Array<{ dir: "publish" | "subscribe"; op: AsyncApiOperation }> = [];
+      if (ch.publish && typeof ch.publish === "object") {
+        ops.push({ dir: "publish", op: ch.publish });
+      }
+      if (ch.subscribe && typeof ch.subscribe === "object") {
+        ops.push({ dir: "subscribe", op: ch.subscribe });
+      }
+      if (ops.length === 0) {
+        ops.push({ dir: "publish", op: { summary: ch.summary ?? ch.description } });
+      }
+
+      for (const { dir, op } of ops) {
+        if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
+        const isPub = dir === "publish";
+        const method: HttpMethod = isPub ? "WEBHOOK" : "WS";
+        const epId = createUniqueId(
+          `ep-async-${makeSlug(`${dir}-${op.operationId ?? address}`)}`,
+          usedIds
+        );
+        endpoints.push({
+          id: epId,
+          serviceId: svc.id,
+          parentId: null,
+          method,
+          path: sanitizeText(path, 512),
+          name:
+            sanitizeText(op.summary ?? op.operationId ?? `${dir} ${address}`, 160),
+          summary: sanitizeText(op.description ?? ch.description ?? "", 1000),
+          status: "active",
+          auth: isPub ? "webhook-sig" : "bearer",
+          tags: ["asyncapi", dir],
+          requestExample: extractAsyncExample(op.message),
+        });
+        const listMap = isPub ? publishersByChannel : subscribersByChannel;
+        if (!listMap.has(address)) listMap.set(address, []);
+        listMap.get(address)!.push(epId);
+      }
+    }
+  }
+
+  // Link matching publishers -> subscribers on the same channel with async edges
+  for (const [channel, pubIds] of publishersByChannel.entries()) {
+    const subIds = subscribersByChannel.get(channel) ?? [];
+    for (const fromId of pubIds) {
+      for (const toId of subIds) {
+        if (fromId === toId || edges.length >= DOCUMENT_LIMITS.maxEdges) continue;
+        edges.push({
+          id: createUniqueId("edge-async", usedIds),
+          fromEndpointId: fromId,
+          toEndpointId: toId,
+          relation: "publishes",
+          label: sanitizeText(channel, 48),
+          async: true,
+        });
+      }
+    }
+  }
+
+  if (endpoints.length === 0) {
+    throw new Error("No channels or operations found in AsyncAPI document.");
+  }
+
+  const name = sanitizeText(spec.info?.title, 160) || fallbackName;
+  const version = sanitizeText(spec.info?.version, 48) || "1.0.0";
+
+  return {
+    id: `asyncapi-${makeSlug(name)}`,
+    name,
+    version,
+    description:
+      sanitizeText(spec.info?.description, 1000) ||
+      `Imported from AsyncAPI ${sanitizeText(spec.asyncapi, 24) || "spec"}.`,
+    updatedAt: new Date().toISOString().slice(0, 10),
+    services: [...serviceByKey.values()],
+    endpoints,
+    edges,
+    projects: [
+      {
+        id: "prj-async-consumer",
+        name: "Event Consumer",
+        type: "service",
+        environment: "production",
+        description: "Default subscriber service linked to imported AsyncAPI channels.",
+        color: PROJECT_COLORS[2],
+        endpointIds: endpoints.slice(0, 15).map((e) => e.id),
+      },
+    ],
+  };
+}
+
+export const SAMPLE_ASYNCAPI_YAML = `asyncapi: "3.0.0"
+info:
+  title: "PulseEvents Streaming API"
+  version: "1.4.0"
+  description: "Event-driven order and notification channels."
+servers:
+  production:
+    host: broker.pulse-demo.dev
+    protocol: wss
+channels:
+  ordersCreated:
+    address: orders/created
+    description: "Published whenever a checkout order completes."
+    messages:
+      OrderCreated:
+        examples:
+          - payload:
+              orderId: "ord_901"
+              total: 149.9
+  notificationsEmail:
+    address: notifications/email
+    description: "Transactional email dispatch channel."
+operations:
+  publishOrderCreated:
+    action: send
+    channel:
+      $ref: "#/channels/ordersCreated"
+    summary: "Emit order.created event"
+  consumeOrderCreated:
+    action: receive
+    channel:
+      $ref: "#/channels/ordersCreated"
+    summary: "Process order fulfillment"
+  sendEmailNotification:
+    action: send
+    channel:
+      $ref: "#/channels/notificationsEmail"
+    summary: "Dispatch confirmation email"`;
+
+// --- HAR (HTTP Archive) Traffic Importer ---
+
+interface HarHeader {
+  name?: string;
+  value?: string;
+}
+
+interface HarEntry {
+  time?: number;
+  request?: {
+    method?: string;
+    url?: string;
+    headers?: HarHeader[];
+    postData?: {
+      mimeType?: string;
+      text?: string;
+    };
+  };
+  response?: {
+    status?: number;
+    content?: {
+      mimeType?: string;
+      text?: string;
+    };
+  };
+}
+
+interface HarArchive {
+  log?: {
+    creator?: { name?: string };
+    entries?: HarEntry[];
+  };
+}
+
+const STATIC_ASSET_RE =
+  /\.(?:js|mjs|css|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|mp4|webm|pdf)(?:$|\?)/i;
+const UUID_SEG_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NUMERIC_ID_RE = /^\d{2,}$/;
+const HEX_ID_RE = /^[0-9a-f]{12,}$/i;
+
+function normalizeDynamicPath(pathname: string): string {
+  const parts = pathname
+    .split("?")[0]
+    .split("#")[0]
+    .split("/")
+    .map((seg) => {
+      if (!seg) return seg;
+      if (UUID_SEG_RE.test(seg)) return "{uuid}";
+      if (NUMERIC_ID_RE.test(seg) || HEX_ID_RE.test(seg)) return "{id}";
+      return seg;
+    });
+  return normalizePath(parts.join("/"));
+}
+
+function detectHarAuth(headers?: HarHeader[]): AuthType {
+  for (const h of headers ?? []) {
+    const name = (h.name ?? "").toLowerCase();
+    const val = (h.value ?? "").toLowerCase();
+    // Never store raw auth token values — only classify scheme
+    if (name === "authorization" && val.startsWith("bearer")) return "bearer";
+    if (name === "x-api-key" || name === "api-key") return "api-key";
+  }
+  return "none";
+}
+
+function extractSafeJsonSnippet(text?: string, mimeType?: string): string | undefined {
+  if (!text) return undefined;
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  const looksJson =
+    (mimeType ?? "").toLowerCase().includes("json") ||
+    trimmed.startsWith("{") ||
+    trimmed.startsWith("[");
+  if (!looksJson) return undefined;
+  try {
+    return sanitizeText(JSON.stringify(JSON.parse(trimmed), null, 2), 8000) || undefined;
+  } catch {
+    return sanitizeText(trimmed, 4000) || undefined;
+  }
+}
+
+export function isHarArchive(input: unknown): boolean {
+  if (!input || typeof input !== "object") return false;
+  const log = (input as Record<string, unknown>).log;
+  if (!log || typeof log !== "object") return false;
+  return Array.isArray((log as Record<string, unknown>).entries);
+}
+
+export function parseHarToApiTree(
+  input: unknown,
+  fallbackName = "HAR Traffic Capture"
+): ApiTreeDocument {
+  if (!isHarArchive(input)) {
+    throw new Error("Input is not a valid HTTP Archive (.har) JSON file.");
+  }
+  const har = input as HarArchive;
+  const entries = har.log?.entries ?? [];
+
+  const serviceByHost = new Map<string, ApiService>();
+  const aggregated = new Map<
+    string,
+    {
+      serviceId: string;
+      method: HttpMethod;
+      path: string;
+      auth: AuthType;
+      latencies: number[];
+      requestExample?: string;
+      responseExample?: string;
+    }
+  >();
+
+  for (const entry of entries) {
+    const req = entry?.request;
+    if (!req?.url || typeof req.url !== "string") continue;
+    if (/^(?:data|blob|chrome-extension|ws):/i.test(req.url)) continue;
+    if (STATIC_ASSET_RE.test(req.url)) continue;
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(req.url);
+    } catch {
+      continue;
+    }
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+      continue;
+    }
+
+    const rawMethod = (req.method ?? "GET").toUpperCase() as HttpMethod;
+    if (!VALID_HTTP.has(rawMethod)) continue;
+
+    const host = sanitizeText(parsedUrl.host, 120) || "api.example.com";
+    const baseUrl = sanitizeBaseUrl(`${parsedUrl.protocol}//${parsedUrl.host}`);
+    const normPath = normalizeDynamicPath(parsedUrl.pathname);
+
+    const svcKey = makeSlug(host);
+    let svc = serviceByHost.get(svcKey);
+    if (!svc) {
+      if (serviceByHost.size >= DOCUMENT_LIMITS.maxServices) {
+        svc = serviceByHost.values().next().value!;
+      } else {
+        svc = {
+          id: `svc-har-${svcKey}`,
+          name: host,
+          baseUrl,
+          description: `Observed HTTP/XHR API calls targeting ${host}.`,
+          color: SERVICE_COLORS[serviceByHost.size % SERVICE_COLORS.length],
+        };
+        serviceByHost.set(svcKey, svc);
+      }
+    }
+
+    const key = `${svc.id}|${rawMethod}|${normPath}`;
+    let bucket = aggregated.get(key);
+    if (!bucket) {
+      if (aggregated.size >= DOCUMENT_LIMITS.maxEndpoints) continue;
+      bucket = {
+        serviceId: svc.id,
+        method: rawMethod,
+        path: normPath,
+        auth: detectHarAuth(req.headers),
+        latencies: [],
+        requestExample: extractSafeJsonSnippet(
+          req.postData?.text,
+          req.postData?.mimeType
+        ),
+        responseExample: extractSafeJsonSnippet(
+          entry.response?.content?.text,
+          entry.response?.content?.mimeType
+        ),
+      };
+      aggregated.set(key, bucket);
+    } else if (bucket.auth === "none") {
+      const detected = detectHarAuth(req.headers);
+      if (detected !== "none") bucket.auth = detected;
+    }
+
+    if (typeof entry.time === "number" && Number.isFinite(entry.time) && entry.time >= 0) {
+      bucket.latencies.push(entry.time);
+    }
+  }
+
+  if (aggregated.size === 0) {
+    throw new Error("No API or XHR HTTP requests found in HAR capture (static assets are skipped).");
+  }
+
+  const usedIds = new Set<string>();
+  const endpoints: ApiEndpoint[] = [];
+  for (const item of aggregated.values()) {
+    const avgLatencyMs =
+      item.latencies.length > 0
+        ? Math.round(
+            item.latencies.reduce((acc, v) => acc + v, 0) / item.latencies.length
+          )
+        : undefined;
+    endpoints.push({
+      id: createUniqueId(
+        `ep-har-${makeSlug(`${item.method}-${item.path}`)}`,
+        usedIds
+      ),
+      serviceId: item.serviceId,
+      parentId: null,
+      method: item.method,
+      path: item.path,
+      name: `${item.method} ${item.path}`,
+      summary: `Captured from HAR (${item.latencies.length} call${item.latencies.length === 1 ? "" : "s"}).`,
+      status: "active",
+      auth: item.auth,
+      avgLatencyMs,
+      tags: ["har-capture"],
+      requestExample: item.requestExample,
+      responseExample: item.responseExample,
+    });
+  }
+
+  inferParentHierarchy(endpoints);
+
+  return {
+    id: createUniqueId("har-import"),
+    name: sanitizeText(fallbackName, 160) || "HAR Traffic Capture",
+    version: "1.0.0",
+    description: `Deduplicated from ${entries.length} HAR network entries (${endpoints.length} unique API routes).`,
+    updatedAt: new Date().toISOString().slice(0, 10),
+    services: [...serviceByHost.values()],
+    endpoints,
+    edges: [],
+    projects: [
+      {
+        id: "prj-har-browser",
+        name: "Browser Network Capture",
+        type: "web",
+        environment: "staging",
+        description: "Client inferred from recorded DevTools HAR traffic.",
+        color: PROJECT_COLORS[4],
+        endpointIds: endpoints.slice(0, 20).map((e) => e.id),
+      },
+    ],
+  };
+}
+
+export const SAMPLE_HAR_ARCHIVE = {
+  log: {
+    version: "1.2",
+    creator: { name: "DevTools Sample" },
+    entries: [
+      {
+        time: 42,
+        request: {
+          method: "GET",
+          url: "https://api.shop-demo.dev/v1/products",
+          headers: [{ name: "Accept", value: "application/json" }],
+        },
+        response: {
+          status: 200,
+          content: {
+            mimeType: "application/json",
+            text: '{"items":[{"id":101,"name":"Keyboard"}]}',
+          },
+        },
+      },
+      {
+        time: 68,
+        request: {
+          method: "GET",
+          url: "https://api.shop-demo.dev/v1/products/101",
+          headers: [{ name: "Authorization", value: "Bearer REDACTED" }],
+        },
+        response: {
+          status: 200,
+          content: {
+            mimeType: "application/json",
+            text: '{"id":101,"stock":12}',
+          },
+        },
+      },
+      {
+        time: 94,
+        request: {
+          method: "GET",
+          url: "https://api.shop-demo.dev/v1/products/204",
+          headers: [{ name: "Authorization", value: "Bearer REDACTED" }],
+        },
+        response: { status: 200, content: { mimeType: "application/json" } },
+      },
+      {
+        time: 120,
+        request: {
+          method: "POST",
+          url: "https://api.shop-demo.dev/v1/cart/items",
+          headers: [{ name: "Authorization", value: "Bearer REDACTED" }],
+          postData: {
+            mimeType: "application/json",
+            text: '{"productId":101,"qty":1}',
+          },
+        },
+        response: {
+          status: 201,
+          content: {
+            mimeType: "application/json",
+            text: '{"cartId":"c_1","ok":true}',
+          },
+        },
+      },
+      {
+        time: 15,
+        request: {
+          method: "GET",
+          url: "https://cdn.shop-demo.dev/assets/app.bundle.js",
+        },
+        response: { status: 200 },
+      },
+    ],
+  },
+};

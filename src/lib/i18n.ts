@@ -65,8 +65,16 @@ export interface Dictionary {
       allServices: string;
       allProjects: string;
       allMethods: string;
+      allStatuses: string;
       allTags: string;
       clear: string;
+    };
+    workspaceMeta: {
+      title: string;
+      version: string;
+      description: string;
+      saved: string;
+      editTooltip: string;
     };
     presentation: {
       enter: string;
@@ -126,12 +134,18 @@ export interface Dictionary {
       depsIn: string;
       depsOut: string;
       projects: string;
+      expandAll: string;
+      collapseAll: string;
+      addEndpointHere: string;
     };
     matrix: {
       endpoint: string;
       deprecatedWarning: string;
       toggleHint: string;
       empty: string;
+      onlyDeprecatedInUse: string;
+      exportCsv: string;
+      csvDownloaded: string;
     };
     audit: {
       title: string;
@@ -155,6 +169,8 @@ export interface Dictionary {
       syncLatency: string;
       copyChecklist: string;
       copiedChecklist: string;
+      copyAuditReport: string;
+      copiedAuditReport: string;
       noEndpoints: string;
       traceTitle: string;
       traceEmpty: string;
@@ -187,6 +203,18 @@ export interface Dictionary {
       safeChanges: string;
       linksLabel: string;
       projectsLabel: string;
+      projectsPrefix: string;
+      endpointsShort: string;
+      kinds: {
+        added: string;
+        removed: string;
+        modified: string;
+      };
+      severities: {
+        breaking: string;
+        warning: string;
+        safe: string;
+      };
       emptyTitle: string;
       emptyBody: string;
     };
@@ -204,7 +232,11 @@ export interface Dictionary {
       endpointUpdated: string;
       endpointDeleted: string;
       edgeAdded: string;
+      edgeUpdated: string;
       edgeRemoved: string;
+      workspaceMetaUpdated: string;
+      csvDownloaded: string;
+      auditReportCopied: string;
       projectCreated: string;
       projectUpdated: string;
       projectDeleted: string;
@@ -228,6 +260,7 @@ export interface Dictionary {
       fetch: string;
       axios: string;
       python: string;
+      go: string;
     };
     shortcuts: {
       title: string;
@@ -256,6 +289,7 @@ export interface Dictionary {
       copyReadmeBadge: string;
       togglePresentation: string;
       downloadPng: string;
+      editWorkspaceMeta: string;
     };
     inspector: {
       close: string;
@@ -298,6 +332,7 @@ export interface Dictionary {
       endpointTitleNew: string;
       endpointTitleEdit: string;
       edgeTitleNew: string;
+      edgeTitleEdit: string;
       projectTitleNew: string;
       projectTitleEdit: string;
       name: string;
@@ -347,12 +382,16 @@ export interface Dictionary {
       loadSample: string;
       loadSampleGraphql: string;
       loadSampleCurl: string;
+      loadSampleAsyncApi: string;
+      loadSampleHar: string;
       parsePreview: string;
       applyImport: string;
       detectedOpenApi: string;
       detectedPostman: string;
       detectedGraphql: string;
       detectedCurl: string;
+      detectedAsyncApi: string;
+      detectedHar: string;
       detectedNative: string;
       invalidJson: string;
       fileTooLarge: string;
@@ -486,8 +525,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
         allServices: "All services",
         allProjects: "All projects",
         allMethods: "All methods",
+        allStatuses: "All statuses",
         allTags: "All tags",
         clear: "Clear filters",
+      },
+      workspaceMeta: {
+        title: "Workspace Details",
+        version: "Version",
+        description: "Description",
+        saved: "Workspace details updated",
+        editTooltip: "Edit workspace details",
       },
       presentation: {
         enter: "Presentation mode",
@@ -547,12 +594,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
         depsIn: "in",
         depsOut: "out",
         projects: "projects",
+        expandAll: "Expand all",
+        collapseAll: "Collapse all",
+        addEndpointHere: "Add endpoint to service",
       },
       matrix: {
         endpoint: "Endpoint",
         deprecatedWarning: "Deprecated endpoint still consumed by active project(s)",
         toggleHint: "Click any cell to link or unlink a project from an endpoint.",
         empty: "Add endpoints and projects to populate the matrix.",
+        onlyDeprecatedInUse: "Only deprecated in use",
+        exportCsv: "Export CSV",
+        csvDownloaded: "Project matrix CSV exported",
       },
       audit: {
         title: "Architecture Health & Governance",
@@ -579,6 +632,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         syncLatency: "Sync latency chain",
         copyChecklist: "Copy Migration Checklist (MD)",
         copiedChecklist: "Checklist copied",
+        copyAuditReport: "Copy Audit Report (MD)",
+        copiedAuditReport: "Report copied",
         noEndpoints: "Add endpoints to run architecture audits.",
         traceTitle: "Execution & latency trace",
         traceEmpty: "No downstream call hops.",
@@ -614,6 +669,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
         safeChanges: "Added / Safe",
         linksLabel: "Links",
         projectsLabel: "Projects",
+        projectsPrefix: "Projects",
+        endpointsShort: "ep",
+        kinds: {
+          added: "added",
+          removed: "removed",
+          modified: "modified",
+        },
+        severities: {
+          breaking: "breaking",
+          warning: "warning",
+          safe: "safe",
+        },
         emptyTitle: "No differences in this filter",
         emptyBody:
           "Baseline and current topologies match for the selected severity.",
@@ -632,7 +699,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
         endpointUpdated: "Endpoint updated",
         endpointDeleted: "Endpoint deleted",
         edgeAdded: "Connection added",
+        edgeUpdated: "Connection updated",
         edgeRemoved: "Connection removed",
+        workspaceMetaUpdated: "Workspace details updated",
+        csvDownloaded: "Project matrix CSV downloaded",
+        auditReportCopied: "Audit report Markdown copied",
         projectCreated: "Project created",
         projectUpdated: "Project updated",
         projectDeleted: "Project deleted",
@@ -657,6 +728,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fetch: "Fetch TS",
         axios: "Axios",
         python: "Python",
+        go: "Go",
       },
       shortcuts: {
         title: "Keyboard shortcuts",
@@ -685,6 +757,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         copyReadmeBadge: "Copy README Badge (Markdown)",
         togglePresentation: "Toggle Presentation Mode",
         downloadPng: "Download PNG (2x)",
+        editWorkspaceMeta: "Edit Workspace Details",
       },
       inspector: {
         close: "Close",
@@ -728,6 +801,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         endpointTitleNew: "Create Endpoint",
         endpointTitleEdit: "Edit Endpoint",
         edgeTitleNew: "Connect Endpoints",
+        edgeTitleEdit: "Edit Connection",
         projectTitleNew: "Create Connected Project",
         projectTitleEdit: "Edit Connected Project",
         name: "Name",
@@ -778,12 +852,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
         loadSample: "Sample OpenAPI",
         loadSampleGraphql: "Sample GraphQL",
         loadSampleCurl: "Sample cURL",
+        loadSampleAsyncApi: "Sample AsyncAPI",
+        loadSampleHar: "Sample HAR",
         parsePreview: "Preview import",
         applyImport: "Load into Studio",
         detectedOpenApi: "Detected OpenAPI/Swagger spec",
         detectedPostman: "Detected Postman Collection",
         detectedGraphql: "Detected GraphQL SDL",
         detectedCurl: "Detected cURL command(s)",
+        detectedAsyncApi: "Detected AsyncAPI event spec",
+        detectedHar: "Detected HAR network capture",
         detectedNative: "Detected ArboRoute document",
         invalidJson: "Invalid JSON/YAML, GraphQL SDL, or unrecognized cURL input.",
         fileTooLarge: "File exceeds 2 MB limit.",
@@ -940,8 +1018,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
         allServices: "Tüm servisler",
         allProjects: "Tüm projeler",
         allMethods: "Tüm metotlar",
+        allStatuses: "Tüm durumlar",
         allTags: "Tüm etiketler",
         clear: "Filtreleri temizle",
+      },
+      workspaceMeta: {
+        title: "Çalışma Alanı Bilgileri",
+        version: "Sürüm",
+        description: "Açıklama",
+        saved: "Çalışma alanı bilgileri güncellendi",
+        editTooltip: "Çalışma alanı bilgilerini düzenle",
       },
       presentation: {
         enter: "Sunum modu",
@@ -1001,12 +1087,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
         depsIn: "giriş",
         depsOut: "çıkış",
         projects: "proje",
+        expandAll: "Tümünü aç",
+        collapseAll: "Tümünü kapat",
+        addEndpointHere: "Servise uç ekle",
       },
       matrix: {
         endpoint: "Uç",
         deprecatedWarning: "Kullanımdan kalkmış bu uç hâlâ aktif proje(ler) tarafından kullanılıyor",
         toggleHint: "Bir projeyi uca bağlamak veya kaldırmak için hücreye tıkla.",
         empty: "Matrisi görmek için uç ve proje ekle.",
+        onlyDeprecatedInUse: "Sadece kullanılan deprecated",
+        exportCsv: "CSV İndir",
+        csvDownloaded: "Proje matrisi CSV indirildi",
       },
       audit: {
         title: "Mimari Sağlık ve Yönetişim Denetimi",
@@ -1033,6 +1125,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
         syncLatency: "Senkron gecikme zinciri",
         copyChecklist: "Geçiş Listesini Kopyala (MD)",
         copiedChecklist: "Liste kopyalandı",
+        copyAuditReport: "Denetim Raporunu Kopyala (MD)",
+        copiedAuditReport: "Rapor kopyalandı",
         noEndpoints: "Mimari denetim için uç ekle.",
         traceTitle: "Çalışma ve gecikme izi",
         traceEmpty: "Alt çağrı adımı yok.",
@@ -1047,7 +1141,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       diff: {
         title: "API Topoloji Karşılaştırıcı (Diff)",
         subtitle:
-          "Yayın öncesi kırıcı kaldırmaları, sıkılaşan kimlik doğrulamayı ve deprecated geçişlerini yakalamak için bir temel şemayı aktif çalışma alanıyla kıyasla.",
+          "Yayın öncesi kırıcı kaldırmaları, sıkılaşan kimlik doğrulamayı ve kullanımdan kalkmış uç geçişlerini yakalamak için bir temel şemayı aktif çalışma alanıyla kıyasla.",
         copyReport: "PR Diff Raporunu Kopyala (MD)",
         copiedReport: "PR Raporu Kopyalandı",
         baseline: "Temel şema",
@@ -1068,6 +1162,18 @@ export const dictionaries: Record<Locale, Dictionary> = {
         safeChanges: "Eklenen / Güvenli",
         linksLabel: "Bağlantılar",
         projectsLabel: "Projeler",
+        projectsPrefix: "Projeler",
+        endpointsShort: "uç",
+        kinds: {
+          added: "eklendi",
+          removed: "silindi",
+          modified: "değişti",
+        },
+        severities: {
+          breaking: "kırıcı",
+          warning: "uyarı",
+          safe: "güvenli",
+        },
         emptyTitle: "Bu filtrede fark yok",
         emptyBody:
           "Seçilen önem derecesinde temel ve mevcut topolojiler birebir aynı.",
@@ -1086,7 +1192,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
         endpointUpdated: "Uç güncellendi",
         endpointDeleted: "Uç silindi",
         edgeAdded: "Bağlantı eklendi",
+        edgeUpdated: "Bağlantı güncellendi",
         edgeRemoved: "Bağlantı kaldırıldı",
+        workspaceMetaUpdated: "Çalışma alanı bilgileri güncellendi",
+        csvDownloaded: "Proje matrisi CSV indirildi",
+        auditReportCopied: "Denetim raporu kopyalandı",
         projectCreated: "Proje oluşturuldu",
         projectUpdated: "Proje güncellendi",
         projectDeleted: "Proje silindi",
@@ -1111,6 +1221,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fetch: "Fetch TS",
         axios: "Axios",
         python: "Python",
+        go: "Go",
       },
       shortcuts: {
         title: "Klavye kısayolları",
@@ -1139,6 +1250,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         copyReadmeBadge: "README Rozeti Kopyala (Markdown)",
         togglePresentation: "Sunum Modunu Aç/Kapat",
         downloadPng: "PNG (2x) İndir",
+        editWorkspaceMeta: "Çalışma Alanı Bilgilerini Düzenle",
       },
       inspector: {
         close: "Kapat",
@@ -1182,6 +1294,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         endpointTitleNew: "Uç Oluştur",
         endpointTitleEdit: "Ucu Düzenle",
         edgeTitleNew: "Uçları Bağla",
+        edgeTitleEdit: "Bağlantıyı Düzenle",
         projectTitleNew: "Bağlı Proje Oluştur",
         projectTitleEdit: "Bağlı Projeyi Düzenle",
         name: "Ad",
@@ -1232,12 +1345,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
         loadSample: "Örnek OpenAPI",
         loadSampleGraphql: "Örnek GraphQL",
         loadSampleCurl: "Örnek cURL",
+        loadSampleAsyncApi: "Örnek AsyncAPI",
+        loadSampleHar: "Örnek HAR",
         parsePreview: "Önizle",
         applyImport: "Stüdyoya Yükle",
         detectedOpenApi: "OpenAPI/Swagger şeması algılandı",
         detectedPostman: "Postman Collection algılandı",
         detectedGraphql: "GraphQL SDL algılandı",
         detectedCurl: "cURL komutu algılandı",
+        detectedAsyncApi: "AsyncAPI olay şeması algılandı",
+        detectedHar: "HAR ağ kaydı algılandı",
         detectedNative: "ArboRoute belgesi algılandı",
         invalidJson: "Geçersiz JSON/YAML, GraphQL SDL veya tanınmayan cURL girdisi.",
         fileTooLarge: "Dosya 2 MB sınırını aşıyor.",

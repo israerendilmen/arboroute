@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { AlertTriangle, Check } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { AlertTriangle, Check, Download } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { MethodBadge } from "@/components/ui/MethodBadge";
-import { filterEndpoints } from "@/lib/graph";
+import { downloadTextFile } from "@/lib/download";
+import { exportProjectMatrixToCsv } from "@/lib/exporters";
+import { filterEndpoints, slugify } from "@/lib/graph";
 import type {
   ApiTreeDocument,
   CanvasFilters,
@@ -17,6 +19,7 @@ interface ProjectMatrixViewProps {
   selection: SelectionTarget;
   onSelect: (target: SelectionTarget) => void;
   onToggleLink: (projectId: string, endpointId: string) => void;
+  onCsvExported?: () => void;
 }
 
 export function ProjectMatrixView({
@@ -25,20 +28,51 @@ export function ProjectMatrixView({
   selection,
   onSelect,
   onToggleLink,
+  onCsvExported,
 }: ProjectMatrixViewProps) {
   const { t } = useApp();
+  const [onlyDeprecatedInUse, setOnlyDeprecatedInUse] = useState(false);
 
-  const visibleEndpoints = useMemo(
+  const baseVisibleEndpoints = useMemo(
     () => filterEndpoints(doc, filters),
     [doc, filters]
   );
+
+  const deprecatedInUseCount = useMemo(
+    () =>
+      baseVisibleEndpoints.filter(
+        (ep) =>
+          ep.status === "deprecated" &&
+          doc.projects.some((p) => p.endpointIds.includes(ep.id))
+      ).length,
+    [baseVisibleEndpoints, doc.projects]
+  );
+
+  const visibleEndpoints = useMemo(() => {
+    if (!onlyDeprecatedInUse) return baseVisibleEndpoints;
+    return baseVisibleEndpoints.filter(
+      (ep) =>
+        ep.status === "deprecated" &&
+        doc.projects.some((p) => p.endpointIds.includes(ep.id))
+    );
+  }, [baseVisibleEndpoints, doc.projects, onlyDeprecatedInUse]);
 
   const serviceById = useMemo(
     () => new Map(doc.services.map((s) => [s.id, s])),
     [doc.services]
   );
 
-  if (visibleEndpoints.length === 0 || doc.projects.length === 0) {
+  const handleExportCsv = () => {
+    const csv = exportProjectMatrixToCsv(doc);
+    downloadTextFile(
+      csv,
+      `arboroute-matrix-${slugify(doc.name)}.csv`,
+      "text/csv;charset=utf-8"
+    );
+    onCsvExported?.();
+  };
+
+  if (baseVisibleEndpoints.length === 0 || doc.projects.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-sm text-slate-500 dark:text-slate-400">
         {t.studio.matrix.empty}
@@ -49,9 +83,36 @@ export function ProjectMatrixView({
   return (
     <div className="h-full overflow-auto bg-slate-50 p-4 sm:p-6 dark:bg-[#080d18]">
       <div className="mx-auto max-w-6xl space-y-3">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          {t.studio.matrix.toggleHint}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {t.studio.matrix.toggleHint}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOnlyDeprecatedInUse((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                onlyDeprecatedInUse
+                  ? "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              }`}
+            >
+              <AlertTriangle className="h-3 w-3" />
+              {t.studio.matrix.onlyDeprecatedInUse}
+              <span className="font-mono text-[10px] opacity-80">
+                {deprecatedInUseCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-[11px] font-semibold text-slate-950 transition hover:bg-sky-400"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {t.studio.matrix.exportCsv}
+            </button>
+          </div>
+        </div>
 
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#0f172a]">
           <table className="w-full min-w-[680px] border-collapse text-left text-xs">

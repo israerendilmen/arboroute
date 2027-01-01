@@ -789,8 +789,21 @@ export function validateApiTreeDocument(
     });
   }
 
-  // Drop dangling self/unknown parent references
+  // Drop dangling self/unknown parent references and repair dangling serviceId references
   for (const ep of endpoints) {
+    if (!seenServiceIds.has(ep.serviceId)) {
+      if (services.length === 0) {
+        const fallbackSvc: ApiService = {
+          id: createUniqueId("svc-default", seenServiceIds),
+          name: "Default API",
+          baseUrl: "/",
+          description: "Auto-created fallback service for unmapped endpoints.",
+          color: "#0ea5e9",
+        };
+        services.push(fallbackSvc);
+      }
+      ep.serviceId = services[0].id;
+    }
     if (ep.parentId && (!seenEndpointIds.has(ep.parentId) || ep.parentId === ep.id)) {
       ep.parentId = null;
     }

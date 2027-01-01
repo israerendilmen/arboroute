@@ -2,11 +2,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   Braces,
   Check,
   Copy,
   Download,
   FileJson,
+  Radio,
   Sparkles,
   Terminal,
   Upload,
@@ -30,15 +32,21 @@ import {
   validateApiTreeDocument,
 } from "@/lib/graph";
 import {
+  isAsyncApiSpec,
   isCurlInput,
   isGraphQlSdl,
+  isHarArchive,
   isPostmanCollection,
+  parseAsyncApiToApiTree,
   parseCurlCommandsToApiTree,
   parseGraphQlSdlToApiTree,
+  parseHarToApiTree,
   parsePostmanToApiTree,
   parseStructuredSpecText,
+  SAMPLE_ASYNCAPI_YAML,
   SAMPLE_CURL_COMMANDS,
   SAMPLE_GRAPHQL_SDL,
+  SAMPLE_HAR_ARCHIVE,
 } from "@/lib/importers";
 import {
   isOpenApiSpec,
@@ -53,7 +61,14 @@ import { generateTypeScriptTypes } from "@/lib/snippets";
 import type { ApiTreeDocument } from "@/types/apitree";
 
 type IoTab = "import" | "json" | "openapi" | "svg" | "types" | "mermaid" | "markdown";
-type DetectedKind = "openapi" | "postman" | "graphql" | "curl" | "native";
+type DetectedKind =
+  | "openapi"
+  | "asyncapi"
+  | "har"
+  | "postman"
+  | "graphql"
+  | "curl"
+  | "native";
 
 interface ImportExportModalProps {
   document: ApiTreeDocument;
@@ -165,6 +180,26 @@ export function ImportExportModal({
       return;
     }
 
+    if (isAsyncApiSpec(parsed)) {
+      try {
+        const converted = parseAsyncApiToApiTree(parsed);
+        setPreview({ kind: "asyncapi", doc: converted });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.studio.io.invalidJson);
+      }
+      return;
+    }
+
+    if (isHarArchive(parsed)) {
+      try {
+        const converted = parseHarToApiTree(parsed);
+        setPreview({ kind: "har", doc: converted });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.studio.io.invalidJson);
+      }
+      return;
+    }
+
     if (isPostmanCollection(parsed)) {
       try {
         const converted = parsePostmanToApiTree(parsed);
@@ -232,6 +267,10 @@ export function ImportExportModal({
     switch (kind) {
       case "openapi":
         return t.studio.io.detectedOpenApi;
+      case "asyncapi":
+        return t.studio.io.detectedAsyncApi;
+      case "har":
+        return t.studio.io.detectedHar;
       case "postman":
         return t.studio.io.detectedPostman;
       case "graphql":
@@ -315,7 +354,7 @@ export function ImportExportModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".json,.yaml,.yml,.graphql,.gql,.txt,application/json,text/plain,text/yaml"
+                  accept=".json,.yaml,.yml,.graphql,.gql,.har,.txt,application/json,text/plain,text/yaml"
                   onChange={handleFile}
                   className="hidden"
                 />
@@ -353,13 +392,36 @@ export function ImportExportModal({
                   <Terminal className="h-3.5 w-3.5" />
                   {t.studio.io.loadSampleCurl}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRawInput(SAMPLE_ASYNCAPI_YAML);
+                    parseText(SAMPLE_ASYNCAPI_YAML);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-semibold text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                >
+                  <Radio className="h-3.5 w-3.5" />
+                  {t.studio.io.loadSampleAsyncApi}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = JSON.stringify(SAMPLE_HAR_ARCHIVE, null, 2);
+                    setRawInput(text);
+                    parseText(text);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 font-semibold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                >
+                  <Activity className="h-3.5 w-3.5" />
+                  {t.studio.io.loadSampleHar}
+                </button>
               </div>
 
               <textarea
                 rows={9}
                 value={rawInput}
                 onChange={(e) => setRawInput(e.target.value)}
-                placeholder="OpenAPI JSON/YAML  ·  Postman JSON  ·  GraphQL SDL (type Query { ... })  ·  curl ..."
+                placeholder="OpenAPI JSON/YAML  ·  AsyncAPI 2/3  ·  HAR (.har)  ·  Postman JSON  ·  GraphQL SDL  ·  curl ..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none dark:border-slate-700"
               />
 

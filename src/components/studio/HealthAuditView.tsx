@@ -16,6 +16,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import {
   computeApiCoverageMetrics,
   computeCallChainTrace,
+  exportAuditReportToMarkdown,
   generateMigrationChecklistMarkdown,
   runArchitectureAudit,
 } from "@/lib/audit";
@@ -76,9 +77,24 @@ export function HealthAuditView({
       ""
   );
   const [copiedChecklist, setCopiedChecklist] = useState(false);
+  const [copiedAuditReport, setCopiedAuditReport] = useState(false);
 
   const report = useMemo(() => runArchitectureAudit(doc), [doc]);
   const coverage = useMemo(() => computeApiCoverageMetrics(doc), [doc]);
+  const fullAuditMd = useMemo(
+    () => exportAuditReportToMarkdown(doc, report),
+    [doc, report]
+  );
+
+  const copyAuditReport = async () => {
+    try {
+      await navigator.clipboard.writeText(fullAuditMd);
+      setCopiedAuditReport(true);
+      setTimeout(() => setCopiedAuditReport(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const effectiveSimId = doc.endpoints.some((e) => e.id === simEndpointId)
     ? simEndpointId
@@ -161,6 +177,23 @@ export function HealthAuditView({
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               {t.studio.audit.subtitle}
             </p>
+            <button
+              type="button"
+              onClick={() => void copyAuditReport()}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-sky-500/40 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-sky-400"
+            >
+              {copiedAuditReport ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  {t.studio.audit.copiedAuditReport}
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  {t.studio.audit.copyAuditReport}
+                </>
+              )}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

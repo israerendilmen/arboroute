@@ -474,3 +474,43 @@ export function computeApiCoverageMetrics(
     authCounts,
   };
 }
+
+export function exportAuditReportToMarkdown(
+  doc: ApiTreeDocument,
+  report: ArchitectureAuditReport
+): string {
+  const coverage = computeApiCoverageMetrics(doc);
+  const lines: string[] = [
+    `# Architecture Health Audit — ${doc.name}`,
+    "",
+    `- **Score:** \`${report.score}/100\` (**Grade ${report.grade}**)`,
+    `- **Findings:** ${report.counts.critical} critical · ${report.counts.warning} warning · ${report.counts.info} info`,
+    `- **Project Coverage:** ${coverage.projectCoveragePct}% (${coverage.linkedEndpoints}/${coverage.totalEndpoints})`,
+    `- **Documentation Completeness:** ${coverage.docsCompletenessPct}% (${coverage.documentedEndpoints}/${coverage.totalEndpoints})`,
+    `- **Version:** \`${doc.version}\` · **Updated:** \`${doc.updatedAt}\``,
+    "",
+  ];
+
+  if (report.findings.length === 0) {
+    lines.push("All architecture governance checks passed with no findings.");
+    return lines.join("\n");
+  }
+
+  const groups: Array<[string, AuditFinding[]]> = [
+    ["## Critical Findings", report.findings.filter((f) => f.severity === "critical")],
+    ["## Warnings", report.findings.filter((f) => f.severity === "warning")],
+    ["## Info", report.findings.filter((f) => f.severity === "info")],
+  ];
+
+  for (const [heading, list] of groups) {
+    if (list.length === 0) continue;
+    lines.push(heading, "");
+    for (const f of list) {
+      lines.push(`- **[${f.category}]** ${f.title}`);
+      lines.push(`  - ${f.description}`);
+    }
+    lines.push("");
+  }
+
+  return lines.join("\n").trim();
+}

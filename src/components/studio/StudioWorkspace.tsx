@@ -23,6 +23,7 @@ import {
   Search,
   Share2,
   ShieldAlert,
+  SlidersHorizontal,
   Sun,
   Trash2,
   Undo2,
@@ -52,11 +53,15 @@ import {
   validateApiTreeDocument,
 } from "@/lib/graph";
 import {
+  isAsyncApiSpec,
   isCurlInput,
   isGraphQlSdl,
+  isHarArchive,
   isPostmanCollection,
+  parseAsyncApiToApiTree,
   parseCurlCommandsToApiTree,
   parseGraphQlSdlToApiTree,
+  parseHarToApiTree,
   parsePostmanToApiTree,
   parseStructuredSpecText,
 } from "@/lib/importers";
@@ -74,6 +79,7 @@ import type {
   ApiTreeDocument,
   CanvasFilters,
   ConnectedProject,
+  EndpointStatus,
   HttpMethod,
   SelectionTarget,
   ViewMode,
@@ -143,6 +149,7 @@ export function StudioWorkspace() {
   const [filterServiceId, setFilterServiceId] = useState<string>("");
   const [filterProjectId, setFilterProjectId] = useState<string>("");
   const [filterMethod, setFilterMethod] = useState<string>("");
+  const [filterStatus, setFilterStatus] = useState<string>("");
   const [filterTag, setFilterTag] = useState<string>("");
   const [presentationMode, setPresentationMode] = useState(false);
   const [flowHopIndex, setFlowHopIndex] = useState<number | null>(null);
@@ -520,9 +527,10 @@ export function StudioWorkspace() {
       serviceId: filterServiceId || null,
       projectId: filterProjectId || null,
       methods: filterMethod ? [filterMethod as HttpMethod] : undefined,
+      statuses: filterStatus ? [filterStatus as EndpointStatus] : undefined,
       tag: filterTag || null,
     }),
-    [search, filterServiceId, filterProjectId, filterMethod, filterTag]
+    [search, filterServiceId, filterProjectId, filterMethod, filterStatus, filterTag]
   );
 
   const hasFilters = Boolean(
@@ -530,6 +538,7 @@ export function StudioWorkspace() {
       filterServiceId ||
       filterProjectId ||
       filterMethod ||
+      filterStatus ||
       filterTag
   );
 
@@ -538,6 +547,7 @@ export function StudioWorkspace() {
     setFilterServiceId("");
     setFilterProjectId("");
     setFilterMethod("");
+    setFilterStatus("");
     setFilterTag("");
   }, []);
 
@@ -783,10 +793,29 @@ export function StudioWorkspace() {
     });
   };
 
-  const handleSaveEdge = (edge: ApiEdge) => {
-    commitDoc((prev) => ({ ...prev, edges: [...prev.edges, edge] }));
+  const handleSaveEdge = (edge: ApiEdge, isEdit: boolean) => {
+    commitDoc((prev) => ({
+      ...prev,
+      edges: isEdit
+        ? prev.edges.map((ed) => (ed.id === edge.id ? edge : ed))
+        : [...prev.edges, edge],
+    }));
     setSelection({ kind: "endpoint", id: edge.fromEndpointId });
-    showToast(t.studio.toast.edgeAdded);
+    showToast(isEdit ? t.studio.toast.edgeUpdated : t.studio.toast.edgeAdded);
+  };
+
+  const handleSaveWorkspaceMeta = (meta: {
+    name: string;
+    version: string;
+    description: string;
+  }) => {
+    commitDoc((prev) => ({
+      ...prev,
+      name: meta.name,
+      version: meta.version,
+      description: meta.description,
+    }));
+    showToast(t.studio.toast.workspaceMetaUpdated);
   };
 
   const handleDeleteEdge = (edgeId: string) => {
@@ -874,6 +903,14 @@ export function StudioWorkspace() {
         handleImport(parseOpenApiToApiTree(parsed, file.name.replace(/\.[^.]+$/, "")));
         return;
       }
+      if (isAsyncApiSpec(parsed)) {
+        handleImport(parseAsyncApiToApiTree(parsed, file.name.replace(/\.[^.]+$/, "")));
+        return;
+      }
+      if (isHarArchive(parsed)) {
+        handleImport(parseHarToApiTree(parsed, file.name.replace(/\.[^.]+$/, "")));
+        return;
+      }
       if (isPostmanCollection(parsed)) {
         handleImport(parsePostmanToApiTree(parsed));
         return;
@@ -955,6 +992,15 @@ export function StudioWorkspace() {
               <option value="__blank__">+ {t.studio.newWorkspace}</option>
             </select>
           )}
+          <button
+            type="button"
+            onClick={() => setModalRequest({ kind: "workspace" })}
+            title={t.studio.workspaceMeta.editTooltip}
+            aria-label={t.studio.workspaceMeta.editTooltip}
+            className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:inline-flex dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -1273,6 +1319,20 @@ export function StudioWorkspace() {
             )}
           </select>
 
+          <select
+            aria-label={t.studio.filters.allStatuses}
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <option value="">{t.studio.filters.allStatuses}</option>
+            {(["active", "beta", "deprecated", "planned"] as const).map((st) => (
+              <option key={st} value={st}>
+                {t.enums.status[st]}
+              </option>
+            ))}
+          </select>
+
           {allTags.length > 0 && (
             <select
               aria-label={t.studio.filters.allTags}
@@ -1406,6 +1466,9 @@ export function StudioWorkspace() {
               selection={selection}
               onSelect={setSelection}
               onSelectTag={(tag) => setFilterTag(tag)}
+              onAddEndpointForService={(serviceId) =>
+                setModalRequest({ kind: "endpoint", defaultServiceId: serviceId })
+              }
             />
           )}
           {viewMode === "matrix" && (
@@ -1415,6 +1478,7 @@ export function StudioWorkspace() {
               selection={selection}
               onSelect={setSelection}
               onToggleLink={handleToggleProjectEndpoint}
+              onCsvExported={() => showToast(t.studio.toast.csvDownloaded)}
             />
           )}
           {viewMode === "audit" && (
@@ -1444,7 +1508,7 @@ export function StudioWorkspace() {
         <div
           className={`shrink-0 border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1120] ${
             selection
-              ? "fixed inset-y-0 right-0 z-40 w-[340px] max-w-[92vw] shadow-2xl lg:static lg:z-auto lg:w-[360px] lg:shadow-none"
+              ? "absolute inset-y-0 right-0 z-40 w-[340px] max-w-[92vw] shadow-2xl lg:static lg:z-auto lg:w-[360px] lg:shadow-none"
               : "hidden lg:block lg:w-[320px]"
           }`}
         >
@@ -1468,6 +1532,7 @@ export function StudioWorkspace() {
             onAddEdgeFrom={(epId) =>
               setModalRequest({ kind: "edge", defaultFromId: epId })
             }
+            onEditEdge={(edge) => setModalRequest({ kind: "edge", editing: edge })}
             onDeleteEdge={handleDeleteEdge}
             onToggleProjectEndpoint={handleToggleProjectEndpoint}
             onSelectTag={(tag) => setFilterTag(tag)}
@@ -1501,6 +1566,7 @@ export function StudioWorkspace() {
         onDownloadSvg={handleDownloadSvg}
         onDownloadPng={() => void handleDownloadPng()}
         onTogglePresentation={() => setPresentationMode((v) => !v)}
+        onEditWorkspaceMeta={() => setModalRequest({ kind: "workspace" })}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onSwitchWorkspace={handleWorkspaceChange}
@@ -1515,6 +1581,7 @@ export function StudioWorkspace() {
           onSaveEndpoint={handleSaveEndpoint}
           onSaveEdge={handleSaveEdge}
           onSaveProject={handleSaveProject}
+          onSaveWorkspaceMeta={handleSaveWorkspaceMeta}
         />
       )}
 

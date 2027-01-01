@@ -21,6 +21,7 @@ import {
   Undo2,
   FolderGit2,
   Server,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { MethodBadge } from "@/components/ui/MethodBadge";
@@ -59,6 +60,7 @@ interface CommandPaletteProps {
   onDownloadSvg?: () => void;
   onDownloadPng?: () => void;
   onTogglePresentation?: () => void;
+  onEditWorkspaceMeta?: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onSwitchWorkspace: (id: string) => void;
@@ -81,6 +83,7 @@ export function CommandPalette({
   onDownloadSvg,
   onDownloadPng,
   onTogglePresentation,
+  onEditWorkspaceMeta,
   onUndo,
   onRedo,
   onSwitchWorkspace,
@@ -205,6 +208,17 @@ export function CommandPalette({
               label: t.studio.palette.togglePresentation,
               icon: <Maximize2 className="h-3.5 w-3.5" />,
               onRun: onTogglePresentation,
+            },
+          ]
+        : []),
+      ...(onEditWorkspaceMeta
+        ? [
+            {
+              id: "act-ws-meta",
+              group: "actions" as const,
+              label: t.studio.palette.editWorkspaceMeta,
+              icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
+              onRun: onEditWorkspaceMeta,
             },
           ]
         : []),
@@ -335,6 +349,7 @@ export function CommandPalette({
     onDownloadSvg,
     onDownloadPng,
     onTogglePresentation,
+    onEditWorkspaceMeta,
     onUndo,
     setLocale,
     t,

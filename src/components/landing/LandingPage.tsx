@@ -33,17 +33,18 @@ import type { SelectionTarget } from "@/types/apitree";
 const CLONE_CMD = `git clone ${GITHUB_REPO_URL}.git\ncd arboroute\nnpm install && npm run dev`;
 
 const SUPPORTED_FORMATS = [
-  "OpenAPI 3.x JSON",
-  "OpenAPI YAML",
+  "OpenAPI 3.x JSON/YAML",
+  "AsyncAPI 2/3",
+  "HAR Capture",
   "Swagger 2.0",
   "Postman v2.1",
   "GraphQL SDL",
   "cURL",
   "Flow Trace",
-  "Code Snippets",
+  "Go net/http",
   "TypeScript SDK",
-  "SVG Vector",
-  "PNG (2x)",
+  "SVG / 2x PNG",
+  "CSV Matrix",
   "Mermaid",
   "Markdown",
 ];
@@ -126,16 +127,16 @@ export function LandingPage() {
           {
             icon: FileCode2,
             accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
-            title: "Sürükle-Bırak İçe Aktarma ve Etiketleme",
+            title: "AsyncAPI, HAR, OpenAPI ve GraphQL İçe Aktarma",
             description:
-              "OpenAPI 3.0/3.1 (JSON/YAML), Swagger 2.0, Postman v2.1, GraphQL SDL ve cURL dosyalarını bırak; özel etiketler ve canlı JSON doğrulayıcıyla yönet.",
+              "OpenAPI 3.0/3.1, AsyncAPI 2/3 olay şemaları, DevTools HAR ağ kayıtları, Postman v2.1, GraphQL SDL ve cURL dosyalarını sürükleyip bırakın.",
           },
           {
             icon: ImageDown,
             accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
-            title: "Kod Örnekleri, OpenAPI YAML ve 2x PNG",
+            title: "cURL, TS, Python, Go, CSV ve 2x PNG",
             description:
-              "Her uç için cURL, Fetch TS, Axios ve Python kodları kopyala; TypeScript tipleri, OpenAPI 3.1 JSON/YAML, SVG, 2x Retina PNG, Mermaid ve Markdown indir.",
+              "Her uç için cURL, Fetch TS, Axios, Python ve Go net/http kodları; OpenAPI YAML, SVG, 2x PNG, CSV Proje Matrisi ve Denetim/Diff Markdown raporları.",
           },
           {
             icon: ShieldCheck,
@@ -170,16 +171,16 @@ export function LandingPage() {
           {
             icon: FileCode2,
             accent: "from-amber-500/15 to-yellow-500/10 text-amber-600 dark:text-amber-400",
-            title: "Drag-and-Drop Importers, Tags & JSON Formatter",
+            title: "AsyncAPI, HAR, OpenAPI & GraphQL Importers",
             description:
-              "Drop OpenAPI 3.0/3.1 (JSON/YAML), Swagger 2.0, Postman v2.1, GraphQL SDL, or cURL files. Slice trees with endpoint tags and validate JSON payloads live.",
+              "Drop OpenAPI 3.0/3.1, AsyncAPI 2/3 event specs, DevTools HAR captures, Postman v2.1, GraphQL SDL, or cURL files. Slice trees with status and tag filters.",
           },
           {
             icon: ImageDown,
             accent: "from-cyan-500/15 to-sky-500/10 text-cyan-600 dark:text-cyan-400",
-            title: "Code Snippets, OpenAPI YAML & 2x PNG Export",
+            title: "Snippets (cURL/TS/Python/Go), CSV & 2x PNG",
             description:
-              "Copy shell-safe cURL, Fetch TS, Axios, and Python snippets per route. Export TypeScript SDK types, OpenAPI 3.1 JSON/YAML, SVG, 2x Retina PNG, Mermaid, and Markdown.",
+              "Copy shell-safe cURL, Fetch TS, Axios, Python, and Go net/http snippets. Export OpenAPI YAML, SVG, 2x PNG, formula-safe CSV matrices, and audit reports.",
           },
           {
             icon: ShieldCheck,

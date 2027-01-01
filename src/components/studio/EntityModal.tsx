@@ -26,9 +26,10 @@ import {
 
 export type ModalRequest =
   | { kind: "service"; editing?: ApiService }
-  | { kind: "endpoint"; editing?: ApiEndpoint }
-  | { kind: "edge"; defaultFromId?: string }
-  | { kind: "project"; editing?: ConnectedProject };
+  | { kind: "endpoint"; editing?: ApiEndpoint; defaultServiceId?: string }
+  | { kind: "edge"; editing?: ApiEdge; defaultFromId?: string }
+  | { kind: "project"; editing?: ConnectedProject }
+  | { kind: "workspace" };
 
 interface EntityModalProps {
   request: ModalRequest;
@@ -36,8 +37,13 @@ interface EntityModalProps {
   onClose: () => void;
   onSaveService: (svc: ApiService, isEdit: boolean) => void;
   onSaveEndpoint: (ep: ApiEndpoint, isEdit: boolean) => void;
-  onSaveEdge: (edge: ApiEdge) => void;
+  onSaveEdge: (edge: ApiEdge, isEdit: boolean) => void;
   onSaveProject: (prj: ConnectedProject, isEdit: boolean) => void;
+  onSaveWorkspaceMeta?: (meta: {
+    name: string;
+    version: string;
+    description: string;
+  }) => void;
 }
 
 const METHODS: HttpMethod[] = [
@@ -85,6 +91,7 @@ export function EntityModal({
   onSaveEndpoint,
   onSaveEdge,
   onSaveProject,
+  onSaveWorkspaceMeta,
 }: EntityModalProps) {
   const { t } = useApp();
 
@@ -120,7 +127,7 @@ export function EntityModal({
   // Endpoint fields
   const [epServiceId, setEpServiceId] = useState(
     request.kind === "endpoint"
-      ? request.editing?.serviceId ?? doc.services[0]?.id ?? ""
+      ? request.editing?.serviceId ?? request.defaultServiceId ?? doc.services[0]?.id ?? ""
       : doc.services[0]?.id ?? ""
   );
   const [epParentId, setEpParentId] = useState(
@@ -196,19 +203,31 @@ export function EntityModal({
   // Edge fields
   const [edgeFrom, setEdgeFrom] = useState(
     request.kind === "edge"
-      ? request.defaultFromId ?? doc.endpoints[0]?.id ?? ""
+      ? request.editing?.fromEndpointId ?? request.defaultFromId ?? doc.endpoints[0]?.id ?? ""
       : ""
   );
   const [edgeTo, setEdgeTo] = useState(
     request.kind === "edge"
-      ? doc.endpoints.find((e) => e.id !== request.defaultFromId)?.id ??
+      ? request.editing?.toEndpointId ??
+          doc.endpoints.find((e) => e.id !== request.defaultFromId)?.id ??
           doc.endpoints[0]?.id ??
           ""
       : ""
   );
-  const [edgeRelation, setEdgeRelation] = useState<EdgeRelationType>("calls");
-  const [edgeLabel, setEdgeLabel] = useState("");
-  const [edgeAsync, setEdgeAsync] = useState(false);
+  const [edgeRelation, setEdgeRelation] = useState<EdgeRelationType>(
+    request.kind === "edge" ? request.editing?.relation ?? "calls" : "calls"
+  );
+  const [edgeLabel, setEdgeLabel] = useState(
+    request.kind === "edge" ? request.editing?.label ?? "" : ""
+  );
+  const [edgeAsync, setEdgeAsync] = useState(
+    request.kind === "edge" ? Boolean(request.editing?.async) : false
+  );
+
+  // Workspace metadata fields
+  const [wsName, setWsName] = useState(doc.name);
+  const [wsVersion, setWsVersion] = useState(doc.version);
+  const [wsDesc, setWsDesc] = useState(doc.description);
 
   // Project fields
   const [prjName, setPrjName] = useState(
@@ -235,29 +254,42 @@ export function EntityModal({
   );
 
   const title =
-    request.kind === "service"
-      ? request.editing
-        ? t.studio.modal.serviceTitleEdit
-        : t.studio.modal.serviceTitleNew
-      : request.kind === "endpoint"
+    request.kind === "workspace"
+      ? t.studio.workspaceMeta.title
+      : request.kind === "service"
         ? request.editing
-          ? t.studio.modal.endpointTitleEdit
-          : t.studio.modal.endpointTitleNew
-        : request.kind === "edge"
-          ? t.studio.modal.edgeTitleNew
-          : request.editing
-            ? t.studio.modal.projectTitleEdit
-            : t.studio.modal.projectTitleNew;
+          ? t.studio.modal.serviceTitleEdit
+          : t.studio.modal.serviceTitleNew
+        : request.kind === "endpoint"
+          ? request.editing
+            ? t.studio.modal.endpointTitleEdit
+            : t.studio.modal.endpointTitleNew
+          : request.kind === "edge"
+            ? request.editing
+              ? t.studio.modal.edgeTitleEdit
+              : t.studio.modal.edgeTitleNew
+            : request.editing
+              ? t.studio.modal.projectTitleEdit
+              : t.studio.modal.projectTitleNew;
 
   const isEditing =
-    (request.kind === "service" ||
+    request.kind === "workspace" ||
+    ((request.kind === "service" ||
       request.kind === "endpoint" ||
+      request.kind === "edge" ||
       request.kind === "project") &&
-    Boolean(request.editing);
+      Boolean(request.editing));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (request.kind === "service") {
+    if (request.kind === "workspace") {
+      if (!wsName.trim()) return;
+      onSaveWorkspaceMeta?.({
+        name: sanitizeText(wsName, 160) || doc.name,
+        version: sanitizeText(wsVersion, 48) || "1.0.0",
+        description: sanitizeText(wsDesc, 1000),
+      });
+    } else if (request.kind === "service") {
       if (!svcName.trim()) return;
       onSaveService(
         {
@@ -308,6 +340,7 @@ export function EntityModal({
       if (!edgeFrom || !edgeTo || edgeFrom === edgeTo) return;
       const duplicate = doc.edges.some(
         (ed) =>
+          ed.id !== request.editing?.id &&
           ed.fromEndpointId === edgeFrom &&
           ed.toEndpointId === edgeTo &&
           ed.relation === edgeRelation
@@ -317,14 +350,17 @@ export function EntityModal({
         return;
       }
       setEdgeError(null);
-      onSaveEdge({
-        id: createUniqueId("edge"),
-        fromEndpointId: edgeFrom,
-        toEndpointId: edgeTo,
-        relation: edgeRelation,
-        label: edgeLabel.trim() || undefined,
-        async: edgeAsync,
-      });
+      onSaveEdge(
+        {
+          id: request.editing?.id ?? createUniqueId("edge"),
+          fromEndpointId: edgeFrom,
+          toEndpointId: edgeTo,
+          relation: edgeRelation,
+          label: edgeLabel.trim() || undefined,
+          async: edgeAsync,
+        },
+        Boolean(request.editing)
+      );
     } else {
       if (!prjName.trim()) return;
       const safeRepo = sanitizeExternalUrl(prjRepo);
@@ -369,6 +405,44 @@ export function EntityModal({
         </div>
 
         <form onSubmit={handleSubmit} className="max-h-[78vh] space-y-3.5 overflow-y-auto p-5 text-xs">
+          {request.kind === "workspace" && (
+            <>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.modal.name} *
+                </label>
+                <input
+                  required
+                  value={wsName}
+                  onChange={(e) => setWsName(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.workspaceMeta.version}
+                </label>
+                <input
+                  value={wsVersion}
+                  onChange={(e) => setWsVersion(e.target.value)}
+                  placeholder="1.0.0"
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                  {t.studio.workspaceMeta.description}
+                </label>
+                <textarea
+                  rows={3}
+                  value={wsDesc}
+                  onChange={(e) => setWsDesc(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </>
+          )}
+
           {request.kind === "service" && (
             <>
               <div>

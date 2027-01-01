@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Lock, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Lock,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Plus,
+} from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { MethodBadge, StatusBadge } from "@/components/ui/MethodBadge";
 import { filterEndpoints } from "@/lib/graph";
@@ -18,6 +25,7 @@ interface BranchListViewProps {
   selection: SelectionTarget;
   onSelect: (target: SelectionTarget) => void;
   onSelectTag?: (tag: string) => void;
+  onAddEndpointForService?: (serviceId: string) => void;
 }
 
 export function BranchListView({
@@ -26,6 +34,7 @@ export function BranchListView({
   selection,
   onSelect,
   onSelectTag,
+  onAddEndpointForService,
 }: BranchListViewProps) {
   const { t } = useApp();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -103,6 +112,22 @@ export function BranchListView({
   return (
     <div className="h-full overflow-y-auto bg-slate-50 p-4 sm:p-6 dark:bg-[#080d18]">
       <div className="mx-auto max-w-5xl space-y-4">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setCollapsed(new Set())}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {t.studio.tree.expandAll}
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed(new Set(doc.services.map((s) => s.id)))}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {t.studio.tree.collapseAll}
+          </button>
+        </div>
         {doc.services.map((svc) => {
           const eps = visibleEndpoints.filter((e) => e.serviceId === svc.id);
           if (eps.length === 0) return null;
@@ -148,9 +173,22 @@ export function BranchListView({
                     {svc.baseUrl}
                   </span>
                 </div>
-                <span className="rounded-md bg-slate-200/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  {eps.length}
-                </span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onAddEndpointForService && (
+                    <button
+                      type="button"
+                      onClick={() => onAddEndpointForService(svc.id)}
+                      title={t.studio.tree.addEndpointHere}
+                      aria-label={t.studio.tree.addEndpointHere}
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-400"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <span className="rounded-md bg-slate-200/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    {eps.length}
+                  </span>
+                </div>
               </div>
 
               {!isCollapsed && (

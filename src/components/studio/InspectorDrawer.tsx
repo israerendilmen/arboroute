@@ -29,6 +29,7 @@ import {
   type SnippetFormat,
 } from "@/lib/snippets";
 import type {
+  ApiEdge,
   ApiEndpoint,
   ApiService,
   ApiTreeDocument,
@@ -48,6 +49,7 @@ interface InspectorDrawerProps {
   onEditProject: (prj: ConnectedProject) => void;
   onDeleteProject: (id: string) => void;
   onAddEdgeFrom: (endpointId: string) => void;
+  onEditEdge?: (edge: ApiEdge) => void;
   onDeleteEdge: (edgeId: string) => void;
   onToggleProjectEndpoint: (projectId: string, endpointId: string) => void;
   onSelectTag?: (tag: string) => void;
@@ -66,6 +68,7 @@ export function InspectorDrawer({
   onEditProject,
   onDeleteProject,
   onAddEdgeFrom,
+  onEditEdge,
   onDeleteEdge,
   onToggleProjectEndpoint,
   onSelectTag,
@@ -337,13 +340,27 @@ export function InspectorDrawer({
                           {target.path}
                         </div>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteEdge(edge.id)}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {onEditEdge && (
+                          <button
+                            type="button"
+                            onClick={() => onEditEdge(edge)}
+                            title={t.studio.inspector.edit}
+                            aria-label={t.studio.inspector.edit}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-white"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onDeleteEdge(edge.id)}
+                          aria-label={t.studio.inspector.delete}
+                          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -381,13 +398,27 @@ export function InspectorDrawer({
                           {edge.label || t.enums.relation[edge.relation]}
                         </div>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteEdge(edge.id)}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {onEditEdge && (
+                          <button
+                            type="button"
+                            onClick={() => onEditEdge(edge)}
+                            title={t.studio.inspector.edit}
+                            aria-label={t.studio.inspector.edit}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-white"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onDeleteEdge(edge.id)}
+                          aria-label={t.studio.inspector.delete}
+                          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -493,6 +524,7 @@ export function InspectorDrawer({
                   ["fetch", t.studio.snippets.fetch],
                   ["axios", t.studio.snippets.axios],
                   ["python", t.studio.snippets.python],
+                  ["go", t.studio.snippets.go],
                 ] as const
               ).map(([fmt, lbl]) => (
                 <button

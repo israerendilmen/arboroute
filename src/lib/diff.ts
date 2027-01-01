@@ -8,7 +8,8 @@ import type {
 } from "../types/apitree.ts";
 
 function endpointKey(ep: ApiEndpoint): string {
-  return `${ep.method} ${ep.path.trim()}`;
+  const trimmed = ep.path.trim().replace(/\/+$/, "");
+  return `${ep.method} ${trimmed || "/"}`;
 }
 
 export function compareApiTrees(

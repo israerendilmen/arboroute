@@ -8,6 +8,7 @@ import {
   type HttpMethod,
 } from "../types/apitree.ts";
 import {
+  DOCUMENT_LIMITS,
   createUniqueId,
   sanitizeBaseUrl,
   sanitizeText,
@@ -173,6 +174,10 @@ export function parseOpenApiToApiTree(
     const svcKey = makeSlug(tag);
     let service = serviceByKey.get(svcKey);
     if (!service) {
+      if (serviceByKey.size >= DOCUMENT_LIMITS.maxServices) {
+        const first = serviceByKey.values().next().value;
+        if (first) return first;
+      }
       const idx = serviceByKey.size;
       service = {
         id: `svc-${svcKey}`,
@@ -199,9 +204,11 @@ export function parseOpenApiToApiTree(
   };
 
   for (const [path, pathItem] of Object.entries(doc.paths ?? {})) {
+    if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
     if (!pathItem || typeof pathItem !== "object") continue;
     const safePath = sanitizeText(path, 512) || "/";
     for (const [rawMethod, op] of Object.entries(pathItem)) {
+      if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
       const method = HTTP_METHOD_MAP[rawMethod.toLowerCase()];
       if (!method || !op || typeof op !== "object") continue;
 
@@ -236,8 +243,10 @@ export function parseOpenApiToApiTree(
 
   // OpenAPI 3.1 top-level webhooks
   for (const [hookName, hookItem] of Object.entries(doc.webhooks ?? {})) {
+    if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
     if (!hookItem || typeof hookItem !== "object") continue;
     for (const [, op] of Object.entries(hookItem)) {
+      if (endpoints.length >= DOCUMENT_LIMITS.maxEndpoints) break;
       if (!op || typeof op !== "object") continue;
       const service = ensureService(
         "Webhooks",

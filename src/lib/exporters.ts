@@ -392,3 +392,45 @@ export function exportApiTreeToMarkdown(doc: ApiTreeDocument): string {
 
   return lines.join("\n");
 }
+
+function escapeCsvCell(raw: string | number | undefined): string {
+  const str = raw === undefined || raw === null ? "" : String(raw);
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (/[",\r\n]/.test(neutralized)) {
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  }
+  return neutralized;
+}
+
+export function exportProjectMatrixToCsv(doc: ApiTreeDocument): string {
+  const serviceNameById = new Map(doc.services.map((s) => [s.id, s.name]));
+  const headers = [
+    "Service",
+    "Method",
+    "Path",
+    "Name",
+    "Status",
+    "Auth",
+    "AvgLatencyMs",
+    "Tags",
+    ...doc.projects.map((p) => p.name),
+  ];
+
+  const rows: string[] = [headers.map((h) => escapeCsvCell(h)).join(",")];
+  for (const ep of doc.endpoints) {
+    const cells: Array<string | number | undefined> = [
+      serviceNameById.get(ep.serviceId) ?? ep.serviceId,
+      ep.method,
+      ep.path,
+      ep.name,
+      ep.status,
+      ep.auth,
+      ep.avgLatencyMs ?? "",
+      (ep.tags ?? []).join("; "),
+      ...doc.projects.map((p) => (p.endpointIds.includes(ep.id) ? "YES" : "NO")),
+    ];
+    rows.push(cells.map((c) => escapeCsvCell(c)).join(","));
+  }
+  return rows.join("\n");
+}

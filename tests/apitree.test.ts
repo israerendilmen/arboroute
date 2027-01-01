@@ -12,6 +12,7 @@ import { sanitizeDownloadFilename } from "../src/lib/download.ts";
 import {
   computeApiCoverageMetrics,
   computeCallChainTrace,
+  exportAuditReportToMarkdown,
   generateMigrationChecklistMarkdown,
   runArchitectureAudit,
 } from "../src/lib/audit.ts";
@@ -20,18 +21,25 @@ import {
   exportApiTreeToOpenApi,
   exportApiTreeToOpenApiYaml,
   exportApiTreeToSvg,
+  exportProjectMatrixToCsv,
 } from "../src/lib/exporters.ts";
 import { compareApiTrees, exportDiffToMarkdown } from "../src/lib/diff.ts";
 import {
+  isAsyncApiSpec,
   isCurlInput,
   isGraphQlSdl,
+  isHarArchive,
   isPostmanCollection,
+  parseAsyncApiToApiTree,
   parseCurlCommandsToApiTree,
   parseGraphQlSdlToApiTree,
+  parseHarToApiTree,
   parsePostmanToApiTree,
   parseStructuredSpecText,
+  SAMPLE_ASYNCAPI_YAML,
   SAMPLE_CURL_COMMANDS,
   SAMPLE_GRAPHQL_SDL,
+  SAMPLE_HAR_ARCHIVE,
 } from "../src/lib/importers.ts";
 import {
   escapeXml,
@@ -594,4 +602,140 @@ test("generateReadmeBadgeMarkdown escapes Shields.io tokens and blocks unsafe li
   const fallback = generateReadmeBadgeMarkdown("", "javascript:alert(1)");
   assert.ok(fallback.includes("View API Topology in ArboRoute"));
   assert.ok(fallback.endsWith("](https://arboroute.vercel.app/studio)"));
+});
+
+test("parseAsyncApiToApiTree parses AsyncAPI 3.0 YAML and infers async pub/sub edges", () => {
+  const parsed = parseStructuredSpecText(SAMPLE_ASYNCAPI_YAML);
+  assert.equal(isAsyncApiSpec(parsed), true);
+  assert.equal(isAsyncApiSpec(SAMPLE_OPENAPI_SPEC), false);
+
+  const doc = parseAsyncApiToApiTree(parsed);
+  assert.equal(doc.name, "PulseEvents Streaming API");
+  assert.equal(doc.endpoints.length, 3);
+  assert.ok(doc.edges.length >= 1);
+  assert.equal(doc.edges[0].async, true);
+  assert.equal(doc.edges[0].relation, "publishes");
+  assert.ok(doc.endpoints.some((e) => e.requestExample?.includes("ord_901")));
+});
+
+test("parseHarToApiTree skips static assets, normalizes dynamic IDs, and averages latency", () => {
+  assert.equal(isHarArchive(SAMPLE_HAR_ARCHIVE), true);
+  assert.equal(isHarArchive(SAMPLE_OPENAPI_SPEC), false);
+
+  const doc = parseHarToApiTree(SAMPLE_HAR_ARCHIVE, "Shop Capture");
+  assert.equal(doc.services.length, 1);
+  // /products, /products/{id} (deduped 101 & 204), /cart/items — app.bundle.js skipped
+  assert.equal(doc.endpoints.length, 3);
+  const detail = doc.endpoints.find((e) => e.path === "/v1/products/{id}");
+  assert.ok(detail);
+  assert.equal(detail!.avgLatencyMs, 81);
+  assert.equal(detail!.auth, "bearer");
+  assert.ok(detail!.parentId, "Expected /v1/products/{id} to infer parent /v1/products");
+});
+
+test("generateEndpointSnippet emits valid Python literals and Go net/http code", () => {
+  const ep = {
+    id: "ep-py-go",
+    serviceId: "svc-test",
+    method: "POST" as const,
+    path: "/flags",
+    name: "Update flag",
+    summary: "",
+    status: "active" as const,
+    auth: "bearer" as const,
+    requestExample: '{"enabled":true,"deleted":false,"note":null}',
+  };
+  const svc = {
+    id: "svc-test",
+    name: "Flags",
+    baseUrl: "https://flags.example.com/v1",
+    description: "",
+    color: "#0ea5e9",
+  };
+
+  const py = generateEndpointSnippet(ep, svc, "python");
+  assert.ok(py.includes('"enabled": True'));
+  assert.ok(py.includes('"deleted": False'));
+  assert.ok(py.includes('"note": None'));
+  assert.ok(!py.includes(": true"));
+
+  const go = generateEndpointSnippet(ep, svc, "go");
+  assert.ok(go.includes('http.NewRequest("POST", "https://flags.example.com/v1/flags"'));
+  assert.ok(go.includes("defer resp.Body.Close()"));
+  assert.ok(go.includes("Authorization"));
+});
+
+test("exportProjectMatrixToCsv quotes fields and neutralizes formula injection", () => {
+  const doc: ApiTreeDocument = {
+    id: "csv-test",
+    name: "CSV Test",
+    version: "1.0.0",
+    description: "",
+    updatedAt: "2027-01-01",
+    services: [{ id: "s1", name: "=CMD|'/C calc'!A0", baseUrl: "/", description: "", color: "#0ea5e9" }],
+    endpoints: [
+      { id: "e1", serviceId: "s1", method: "GET", path: "/a", name: 'Hello, "World"', summary: "", status: "active", auth: "bearer", avgLatencyMs: 25 },
+    ],
+    edges: [],
+    projects: [
+      { id: "p1", name: "Web App", type: "web", environment: "prod", description: "", color: "#38bdf8", endpointIds: ["e1"] },
+    ],
+  };
+  const csv = exportProjectMatrixToCsv(doc);
+  assert.ok(csv.includes("'=CMD|'/C calc'!A0"));
+  assert.ok(csv.includes('"Hello, ""World"""'));
+  assert.ok(csv.endsWith(",YES"));
+});
+
+test("exportAuditReportToMarkdown produces structured governance summary", () => {
+  const report = runArchitectureAudit(ACME_COMMERCE_PRESET);
+  const md = exportAuditReportToMarkdown(ACME_COMMERCE_PRESET, report);
+  assert.ok(md.includes("# Architecture Health Audit — Acme Commerce Cloud"));
+  assert.ok(md.includes(`Grade ${report.grade}`));
+  assert.ok(md.includes("Project Coverage:"));
+});
+
+test("validateApiTreeDocument repairs dangling serviceId and diff normalizes trailing slashes", () => {
+  const raw = {
+    name: "Dangling Svc",
+    services: [],
+    endpoints: [
+      { id: "e1", serviceId: "missing-svc", method: "GET", path: "/items/" },
+    ],
+    edges: [],
+    projects: [],
+  };
+  const res = validateApiTreeDocument(raw);
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.equal(res.document.services.length, 1);
+    assert.equal(res.document.endpoints[0].serviceId, res.document.services[0].id);
+
+    const other: ApiTreeDocument = {
+      ...structuredClone(res.document),
+      endpoints: [{ ...res.document.endpoints[0], path: "/items" }],
+    };
+    const diff = compareApiTrees(res.document, other);
+    assert.equal(diff.removedCount, 0);
+    assert.equal(diff.addedCount, 0);
+  }
+});
+
+test("parsePostmanToApiTree stops gracefully on deeply nested folder chains", () => {
+  let node: Record<string, unknown> = {
+    name: "Deep leaf",
+    request: { method: "GET", url: "https://api.test.dev/leaf" },
+  };
+  for (let i = 0; i < 30; i++) {
+    node = { name: `Level ${i}`, item: [node] };
+  }
+  const collection = {
+    info: {
+      name: "Deeply Nested",
+      schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    },
+    item: [node],
+  };
+  const doc = parsePostmanToApiTree(collection);
+  assert.equal(doc.endpoints.length, 0);
 });
